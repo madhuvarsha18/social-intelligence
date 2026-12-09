@@ -32,7 +32,7 @@ export function GapAnalysis({ gaps }: { gaps: Competitors["gaps"] }) {
   return (
     <section className="card">
       <h3>Gap analysis</h3>
-      <p className="muted">You compared with the average of your competitors. Small samples: read as a guide.</p>
+      <p className="muted">Benchmarks use the average of sampled competitors.</p>
       {gaps.highlights.length > 0 && (
         <ul className="highlights">
           {gaps.highlights.map((line) => (
@@ -40,7 +40,7 @@ export function GapAnalysis({ gaps }: { gaps: Competitors["gaps"] }) {
           ))}
         </ul>
       )}
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Competitive gaps">
         <table className="gaps">
           <thead>
             <tr><th>Metric</th><th>You</th><th>Competitors</th><th>Gap</th><th>Verdict</th></tr>

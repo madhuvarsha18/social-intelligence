@@ -1,26 +1,39 @@
-import type { PlatformSummary } from "../api";
+import { ENGAGEMENT, sumAvailable, type SourceStats } from "../analysisData";
+import { compactNumber } from "../format";
+import { Icon } from "../Icon";
+import { platformInfo } from "../platform";
 
-const METRICS = [
-  { key: "posts", label: "Mentions" },
-  { key: "comments", label: "Comments" },
-  { key: "likes", label: "Likes" },
-  { key: "views", label: "Video views" },
-] as const;
+interface Props {
+  sources?: SourceStats[];
+  mentions?: number;
+  isLoading: boolean;
+}
 
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-
-export function KpiTiles({ platforms }: { platforms: PlatformSummary[] }) {
+export function KpiTiles({ sources = [], mentions, isLoading }: Props) {
+  const hasGeneralViews = sources.some(({ platform, engagement }) =>
+    engagement.views !== undefined && platformInfo(platform).views !== "video",
+  );
+  const metrics = [
+    { key: "posts", label: "Total mentions", icon: "activity", total: mentions },
+    ...ENGAGEMENT.map(({ key, label, icon }) => ({
+      key,
+      label: key === "views" && !hasGeneralViews ? "Total video views" : `Total ${label.toLowerCase()}`,
+      icon,
+      total: sumAvailable(sources.map(({ engagement }) => engagement[key])),
+    })),
+  ] as const;
   return (
-    <div className="kpis">
-      {METRICS.map(({ key, label }) => {
-        const total = platforms.reduce((sum, platform) => sum + platform[key], 0);
-        return (
-          <section className="card" key={key}>
-            <p className="muted">{label}</p>
-            <p className="headline" title={total.toLocaleString()}>{compact.format(total)}</p>
-          </section>
-        );
-      })}
-    </div>
+    <dl className="kpis" aria-label="Collected totals">
+      {metrics.map(({ key, label, icon, total }) => (
+        <div className="card kpi" data-metric={key} key={key}>
+          <dt>{label}<span className="kpi-icon"><Icon name={icon} /></span></dt>
+          <dd className="headline numeric" title={total?.toLocaleString()}>
+            {total === undefined
+              ? isLoading ? <span className="skeleton" aria-hidden="true" /> : <span className="muted">—</span>
+              : compactNumber.format(total)}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

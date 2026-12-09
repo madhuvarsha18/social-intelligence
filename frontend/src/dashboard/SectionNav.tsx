@@ -1,16 +1,26 @@
-export const SECTIONS = [
-  { id: "overview", label: "Overview" },
-  { id: "complaints", label: "Complaints" },
-  { id: "trends", label: "Trends" },
-  { id: "competitors", label: "Competitors" },
+import { Icon } from "../Icon";
+
+const SECTIONS = [
+  { id: "overview", name: "Overview", icon: "overview" },
+  { id: "sentiment", name: "Sentiment Analysis", icon: "activity" },
+  { id: "competitors", name: "Competitors", icon: "sources" },
+  { id: "complaints", name: "Consumer Complaints", icon: "comments" },
+  { id: "trends", name: "Trends and Keywords", icon: "search" },
+  { id: "news", name: "News", icon: "news" },
+  { id: "discussions", name: "Discussions", icon: "comments" },
+  { id: "saved-searches", name: "Saved Searches", icon: "bookmark" },
 ] as const;
 
-export function SectionNav() {
+export type SectionId = (typeof SECTIONS)[number]["id"];
+export const sectionTitle = (id: SectionId) => SECTIONS.find((section) => section.id === id)?.name;
+
+export function SectionNav({ active, onNavigate }: { active: SectionId; onNavigate: (id: SectionId) => void }) {
   return (
-    <nav className="sections" aria-label="Dashboard sections">
-      {SECTIONS.map((section) => (
-        <button key={section.id} onClick={() => document.getElementById(section.id)?.scrollIntoView({ behavior: "smooth" })}>
-          {section.label}
+    <nav className="workspace-nav" aria-label="Workspace">
+      {SECTIONS.map(({ id, name, icon }) => (
+        <button key={id} type="button" aria-current={active === id ? "location" : undefined}
+          aria-controls={id === "saved-searches" ? id : "dashboard-content"} onClick={() => onNavigate(id)}>
+          <Icon name={icon} />{name}
         </button>
       ))}
     </nav>

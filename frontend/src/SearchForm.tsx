@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Icon } from "./Icon";
 
 interface Props {
   isLoading: boolean;
@@ -15,16 +16,31 @@ export function SearchForm({ isLoading, onSearch }: Props) {
   }
 
   return (
-    <form className="search" onSubmit={handleSubmit}>
+    <form className="search" role="search" aria-label="Analyse an entity" onSubmit={handleSubmit}>
       <label>
-        Brand or hospital name
-        <input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={100} required />
+        <span className="eyebrow">Entity</span>
+        <span className="search-field">
+          <Icon name="search" />
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Brand or entity name"
+            minLength={2}
+            maxLength={100}
+            required
+          />
+        </span>
       </label>
       <label>
-        Location (optional)
-        <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={80} />
+        <span className="eyebrow">Location <span className="optional">(optional)</span></span>
+        <span className="search-field">
+          <Icon name="location" />
+          <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="City or region" maxLength={80} />
+        </span>
       </label>
-      <button disabled={isLoading || name.trim().length < 2}>{isLoading ? "Working…" : "Analyse"}</button>
+      <button className="primary" type="submit" disabled={isLoading || name.trim().length < 2}>
+        {isLoading ? "Working…" : "Analyse"}
+      </button>
     </form>
   );
 }

@@ -13,7 +13,7 @@ export function SentimentBar({ counts }: { counts: SentimentCounts }) {
   const total = sumCounts(counts);
   const description = SENTIMENT_LEVELS.map(({ key, label }) => `${label} ${counts[key]}`).join(", ");
   return (
-    <div className="sbar" role="img" aria-label={description}>
+    <div className="sbar" role="img" aria-label={description} title={description} tabIndex={0}>
       {SENTIMENT_LEVELS.map(({ key, label }) =>
         counts[key] > 0 ? (
           <span

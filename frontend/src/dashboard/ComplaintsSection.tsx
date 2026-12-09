@@ -1,5 +1,6 @@
 import type { Complaints, ComplaintTheme } from "../api";
-import { platformLabel } from "../platform";
+import { isWebLink, publicationDate } from "../format";
+import { PlatformLabel } from "../PlatformLabel";
 
 function ThemeRow({ theme, max }: { theme: ComplaintTheme; max: number }) {
   return (
@@ -12,13 +13,13 @@ function ThemeRow({ theme, max }: { theme: ComplaintTheme; max: number }) {
         </summary>
         <ul className="voices">
           {theme.examples.map((example, index) => (
-            <li key={index}>
-              <p>“{example.text}”</p>
-              <p className="muted">
-                {platformLabel(example.platform)} {example.kind} · {example.likes.toLocaleString()} likes ·{" "}
-                {Date.parse(example.postedAt) === 0 ? "date unknown" : new Date(example.postedAt).toLocaleDateString()} ·{" "}
-                <a href={example.url} target="_blank" rel="noreferrer">source</a>
-              </p>
+            <li key={`${example.url}-${index}`}>
+              <blockquote>{example.text}</blockquote>
+              <div className="voice-meta muted">
+                <PlatformLabel platform={example.platform} badge />
+                <span>{example.kind}</span><span>{publicationDate(example.postedAt)}</span>
+                {isWebLink(example.url) && <a href={example.url} target="_blank" rel="noreferrer">Original source ↗</a>}
+              </div>
             </li>
           ))}
         </ul>
@@ -33,11 +34,11 @@ export function ComplaintsSection({ complaints }: { complaints: Complaints }) {
     <section className="card">
       <h3>Complaints by theme</h3>
       {complaints.total === 0 ? (
-        <p className="muted">No complaints found yet. Press Analyse to collect and sort them.</p>
+        <p className="panel-empty">No categorised complaints available.</p>
       ) : (
         <>
           <p className="muted">
-            {complaints.total} negative posts and comments sorted by AI. Open a theme to read what people said.
+            {complaints.total.toLocaleString()} categorised posts and comments. Open a theme to read representative feedback.
           </p>
           <ul className="themes">
             {complaints.categories.map((theme) => (

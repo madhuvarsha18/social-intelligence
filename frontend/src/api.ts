@@ -139,10 +139,12 @@ export interface Analysis {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
+  const response = await fetch(path, init).catch(() => {
+    throw new Error("Could not reach the backend. Check that it is running.");
+  });
   const body = await response.json().catch(() => null);
   if (!response.ok || body === null) {
-    throw new Error(body?.error ?? "Could not reach the backend. Is it running?");
+    throw new Error(body?.error ?? "The backend did not return a valid response.");
   }
   return body as T;
 }
@@ -155,7 +157,8 @@ const jsonPost = (body: unknown): RequestInit => ({
 
 export const fetchBrands = () => request<Brand[]>("/api/brands");
 
-export const fetchAnalysis = (brandId: string) => request<Analysis>(`/api/analyses/${brandId}`);
+export const fetchAnalysis = (brandId: string, signal?: AbortSignal) =>
+  request<Analysis>(`/api/analyses/${brandId}`, { signal });
 
 export const runAnalysis = (name: string, location: string) =>
   request<Analysis>("/api/analyses", jsonPost({ name, location: location || undefined }));
