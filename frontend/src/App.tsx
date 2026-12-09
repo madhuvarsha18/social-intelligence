@@ -1,4 +1,4 @@
-import { fetchAnalysis, runAnalysis } from "./api";
+import { addCompetitor, fetchAnalysis, removeCompetitor, runAnalysis } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { SearchForm } from "./SearchForm";
 import { useAnalysis } from "./useAnalysis";
@@ -22,7 +22,14 @@ export function App() {
       )}
       {isLoading && <p role="status">Loading… a new search can take a minute or more.</p>}
       {error && <p className="notice" role="alert">{error}</p>}
-      {analysis && <Dashboard analysis={analysis} />}
+      {analysis && (
+        <Dashboard
+          analysis={analysis}
+          isBusy={isLoading}
+          onAddCompetitor={(name, location) => load(() => addCompetitor(analysis.brand._id, name, location))}
+          onRemoveCompetitor={(competitorId) => load(() => removeCompetitor(analysis.brand._id, competitorId))}
+        />
+      )}
     </main>
   );
 }

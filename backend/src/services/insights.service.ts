@@ -29,7 +29,7 @@ const monthKey = (date: Date) => date.toISOString().slice(0, 7);
 export function buildTimeline(posts: InsightPost[], now: Date) {
   const months = Array.from({ length: MONTH_COUNT }, (_, index) => {
     const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (MONTH_COUNT - 1 - index), 1));
-    return { month: monthKey(date), reddit: 0, youtube: 0 };
+    return { month: monthKey(date), reddit: 0, youtube: 0, instagram: 0, twitter: 0 };
   });
   const byMonth = new Map(months.map((entry) => [entry.month, entry]));
   let olderCount = 0;

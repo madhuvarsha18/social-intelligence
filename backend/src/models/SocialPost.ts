@@ -1,6 +1,8 @@
 import { model, Schema, type Types } from "mongoose";
+import { COMPLAINT_IDS, type ComplaintCategory } from "./Complaint";
+import { SENTIMENTS, type Sentiment } from "./Sentiment";
 
-export const PLATFORMS = ["reddit", "youtube"] as const;
+export const PLATFORMS = ["reddit", "youtube", "instagram", "twitter"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 /** Author names are deliberately not stored: posts may describe someone's health. */
@@ -16,6 +18,9 @@ export interface NewSocialPost {
   comments: number;
   views: number;
   postedAt: Date;
+  sentiment?: Sentiment;
+  complaintCategory?: ComplaintCategory;
+  commentsFetchedAt?: Date;
 }
 
 const socialPostSchema = new Schema<NewSocialPost>(
@@ -31,6 +36,9 @@ const socialPostSchema = new Schema<NewSocialPost>(
     comments: { type: Number, default: 0 },
     views: { type: Number, default: 0 },
     postedAt: { type: Date, required: true },
+    sentiment: { type: String, enum: SENTIMENTS },
+    complaintCategory: { type: String, enum: COMPLAINT_IDS },
+    commentsFetchedAt: { type: Date },
   },
   { timestamps: true },
 );

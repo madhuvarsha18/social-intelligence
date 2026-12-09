@@ -5,6 +5,9 @@ import { AppError } from "../utils/app-error";
 export const FREE_ENDPOINTS = {
   redditSearch: { provider: "sft", endpoint: "/free/reddit/search" },
   youtubeSearch: { provider: "sft", endpoint: "/free/youtube/search" },
+  redditComments: { provider: "sft", endpoint: "/free/reddit/comments" },
+  youtubeComments: { provider: "sft", endpoint: "/free/youtube/comments" },
+  newsSearch: { provider: "tinyfish", endpoint: "/free/search" },
 } as const;
 
 export type FreeEndpointKey = keyof typeof FREE_ENDPOINTS;
@@ -42,7 +45,16 @@ export class MonidClient {
 
   /** Runs a free endpoint and returns its output, or null when the provider found nothing. */
   async runFree(key: FreeEndpointKey, body: Record<string, unknown>): Promise<unknown> {
-    const payload = { ...FREE_ENDPOINTS[key], input: { body }, maxCost: 0 };
+    return this.run(key, { body });
+  }
+
+  /** Same as runFree for endpoints that read their input from the URL query. */
+  async runFreeQuery(key: FreeEndpointKey, queryParams: Record<string, unknown>): Promise<unknown> {
+    return this.run(key, { queryParams });
+  }
+
+  private async run(key: FreeEndpointKey, input: Record<string, unknown>): Promise<unknown> {
+    const payload = { ...FREE_ENDPOINTS[key], input, maxCost: 0 };
     let run = await this.request("/v1/run", { method: "POST", body: JSON.stringify(payload) });
     run = await this.waitForCompletion(run);
     return this.readOutput(run, key);
@@ -85,6 +97,14 @@ export class MonidClient {
       },
       signal: AbortSignal.timeout(this.options.timeoutMs),
     });
+    if (response.status === 404) {
+      const run = (await response.json().catch(() => null)) as MonidRun | null;
+      if (run?.providerResponse?.httpStatus === 404) {
+        return run; // the provider found nothing; readOutput turns this into "no results"
+      }
+      logger.warn({ path, status: 404 }, "monid request failed");
+      throw new AppError(502, "Monid request failed with status 404");
+    }
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 500);
       logger.warn({ path, status: response.status, detail }, "monid request failed");

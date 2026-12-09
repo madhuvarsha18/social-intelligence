@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
-import { SocialPostModel, type NewSocialPost } from "../models/SocialPost";
+import type { Sentiment } from "../models/Sentiment";
+import { SocialPostModel, type NewSocialPost, type Platform } from "../models/SocialPost";
 
 /** Inserts unseen posts and refreshes engagement on known ones. */
 export async function upsertPosts(posts: NewSocialPost[]): Promise<{ added: number; updated: number }> {
@@ -41,4 +42,37 @@ export function summarisePostsByPlatform(brandId: Types.ObjectId) {
 
 export function findAllPostsByBrand(brandId: Types.ObjectId) {
   return SocialPostModel.find({ brandId }).lean();
+}
+
+export function findPostsNeedingComments(brandId: Types.ObjectId, platform: Platform, limit: number) {
+  return SocialPostModel.find({ brandId, platform, commentsFetchedAt: { $exists: false } })
+    .sort({ comments: -1, likes: -1, views: -1 })
+    .limit(limit)
+    .select("platform url")
+    .lean();
+}
+
+export async function markCommentsFetched(postId: Types.ObjectId) {
+  await SocialPostModel.updateOne({ _id: postId }, { $set: { commentsFetchedAt: new Date() } });
+}
+
+export function findUnclassifiedPosts(brandId: Types.ObjectId, limit: number) {
+  return SocialPostModel.find({ brandId, sentiment: { $exists: false } })
+    .sort({ likes: -1 })
+    .limit(limit)
+    .select("title text")
+    .lean();
+}
+
+export async function setPostSentiments(updates: { id: Types.ObjectId; sentiment: Sentiment }[]) {
+  if (updates.length === 0) {
+    return;
+  }
+  await SocialPostModel.bulkWrite(
+    updates.map(({ id, sentiment }) => ({ updateOne: { filter: { _id: id }, update: { $set: { sentiment } } } })),
+  );
+}
+
+export async function deletePostsByBrand(brandId: Types.ObjectId) {
+  await SocialPostModel.deleteMany({ brandId });
 }

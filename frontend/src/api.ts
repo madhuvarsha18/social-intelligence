@@ -12,6 +12,9 @@ export interface PlatformSummary {
   views: number;
 }
 
+export type SentimentLabel = "positive" | "neutral" | "negative";
+export type SentimentCounts = Record<SentimentLabel, number>;
+
 export interface Post {
   _id: string;
   platform: string;
@@ -23,6 +26,35 @@ export interface Post {
   comments: number;
   views: number;
   postedAt: string;
+  sentiment?: SentimentLabel;
+}
+
+export interface Quote {
+  platform: string;
+  text: string;
+  url: string;
+  likes: number;
+  kind: "post" | "comment";
+}
+
+export interface Sentiment {
+  total: SentimentCounts;
+  byPlatform: ({ platform: string } & SentimentCounts)[];
+  positiveExamples: Quote[];
+  negativeExamples: Quote[];
+}
+
+export interface ComplaintTheme {
+  id: string;
+  label: string;
+  count: number;
+  share: number;
+  examples: (Quote & { postedAt: string })[];
+}
+
+export interface Complaints {
+  total: number;
+  categories: ComplaintTheme[];
 }
 
 export interface Ranked {
@@ -31,17 +63,79 @@ export interface Ranked {
 }
 
 export interface Timeline {
-  months: { month: string; reddit: number; youtube: number }[];
+  months: { month: string; reddit: number; youtube: number; instagram: number; twitter: number }[];
   olderCount: number;
   undatedCount: number;
+}
+
+export interface NewsItem {
+  title: string;
+  url: string;
+  publisher: string;
+  snippet: string;
+  publishedAt: string | null;
+  category: string;
+  categoryLabel: string;
+}
+
+export interface Trends {
+  news: { items: NewsItem[]; categories: { id: string; label: string; count: number }[] };
+  timeline: Timeline;
+  terms: Ranked[];
+  communities: Ranked[];
+}
+
+export interface ComparedBrand {
+  id: string;
+  name: string;
+  isClient: boolean;
+  reach: number;
+  posts: number;
+  sentiment: SentimentCounts;
+  complaints: Record<string, number>;
+  labelled: number;
+  complaintTotal: number;
+  positiveShare: number | null;
+  negativeShare: number | null;
+}
+
+export type Verdict = "ahead" | "behind" | "level" | "unknown";
+
+export interface GapRow {
+  metric: string;
+  unit: "%" | "x";
+  you: number | null;
+  peers: number | null;
+  delta: number | null;
+  verdict: Verdict;
+}
+
+export interface ComplaintGap {
+  id: string;
+  label: string;
+  you: number;
+  peers: number;
+  delta: number;
+  verdict: "worse" | "better" | "level";
+}
+
+export interface Competitors {
+  brands: ComparedBrand[];
+  competitors: { id: string; name: string }[];
+  themes: { id: string; label: string }[];
+  gaps: { sentiment: GapRow[]; complaints: ComplaintGap[]; highlights: string[] };
+  hasEnoughData: boolean;
 }
 
 export interface Analysis {
   brand: Brand;
   platforms: PlatformSummary[];
   recentPosts: Post[];
-  insights: { timeline: Timeline; terms: Ranked[]; communities: Ranked[]; topPosts: Post[] };
+  insights: { sentiment: Sentiment; complaints: Complaints; trends: Trends; competitors: Competitors; topPosts: Post[] };
   sources?: { platform: string; isSuccessful: boolean; added: number }[];
+  isSentimentComplete?: boolean;
+  isNewsComplete?: boolean;
+  isCompetitorsComplete?: boolean;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -53,13 +147,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+const jsonPost = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
 export const fetchBrands = () => request<Brand[]>("/api/brands");
 
 export const fetchAnalysis = (brandId: string) => request<Analysis>(`/api/analyses/${brandId}`);
 
 export const runAnalysis = (name: string, location: string) =>
-  request<Analysis>("/api/analyses", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, location: location || undefined }),
-  });
+  request<Analysis>("/api/analyses", jsonPost({ name, location: location || undefined }));
+
+export const addCompetitor = (brandId: string, name: string, location: string) =>
+  request<Analysis>(`/api/analyses/${brandId}/competitors`, jsonPost({ name, location: location || undefined }));
+
+export const removeCompetitor = (brandId: string, competitorId: string) =>
+  request<Analysis>(`/api/analyses/${brandId}/competitors/${competitorId}`, { method: "DELETE" });
