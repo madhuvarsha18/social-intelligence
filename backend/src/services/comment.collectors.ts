@@ -5,7 +5,7 @@ import type { MonidClient } from "./monid.client";
 import { openhandleClient } from "./openhandle.client";
 import { fetchTwitterComments } from "./twitter.service";
 
-const REDDIT_COMMENT_LIMIT = 30;
+const REDDIT_COMMENT_LIMIT = 25;
 const YOUTUBE_COMMENT_LIMIT = 20;
 const REMOVED_TEXT = new Set(["[deleted]", "[removed]"]);
 

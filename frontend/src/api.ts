@@ -138,17 +138,39 @@ export interface Analysis {
   isCompetitorsComplete?: boolean;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init).catch(() => {
-    throw new Error("Could not reach the backend. Check that it is running.");
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok || body === null) {
-    throw new Error(body?.error ?? "The backend did not return a valid response.");
+const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+
+async function request<T>(
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const headers = new Headers(init?.headers);
+
+  const password = sessionStorage.getItem("dashboard_password");
+
+  if (password) {
+    headers.set("X-Dashboard-Password", password);
   }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+  }).catch(() => {
+    throw new Error(
+      "Could not reach the backend. Check that it is running."
+    );
+  });
+
+  const body = await response.json().catch(() => null);
+
+  if (!response.ok || body === null) {
+    throw new Error(
+      body?.error ?? "The backend did not return a valid response."
+    );
+  }
+
   return body as T;
 }
-
 const jsonPost = (body: unknown): RequestInit => ({
   method: "POST",
   headers: { "Content-Type": "application/json" },
