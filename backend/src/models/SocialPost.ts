@@ -1,6 +1,8 @@
 import { model, Schema, type Types } from "mongoose";
 import { COMPLAINT_IDS, type ComplaintCategory } from "./Complaint";
 import { SENTIMENTS, type Sentiment } from "./Sentiment";
+import { relevanceSchema } from "./Relevance";
+import type { Relevance } from "../services/relevance.service";
 
 export const PLATFORMS = ["reddit", "youtube", "instagram", "twitter"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -21,6 +23,10 @@ export interface NewSocialPost {
   sentiment?: Sentiment;
   complaintCategory?: ComplaintCategory;
   commentsFetchedAt?: Date;
+  contentKey?: string;
+  officialAccount?: string;
+  relevance?: Relevance;
+  reportedMetrics?: ("views" | "likes" | "comments")[];
 }
 
 const socialPostSchema = new Schema<NewSocialPost>(
@@ -39,11 +45,18 @@ const socialPostSchema = new Schema<NewSocialPost>(
     sentiment: { type: String, enum: SENTIMENTS },
     complaintCategory: { type: String, enum: COMPLAINT_IDS },
     commentsFetchedAt: { type: Date },
+    contentKey: String,
+    officialAccount: String,
+    relevance: relevanceSchema,
+    reportedMetrics: { type: [String], default: undefined },
   },
   { timestamps: true },
 );
 
 socialPostSchema.index({ brandId: 1, platform: 1, externalId: 1 }, { unique: true });
 socialPostSchema.index({ brandId: 1, postedAt: -1 });
+socialPostSchema.index({ brandId: 1, platform: 1, contentKey: 1 }, {
+  unique: true, partialFilterExpression: { contentKey: { $type: "string" } },
+});
 
 export const SocialPostModel = model<NewSocialPost>("SocialPost", socialPostSchema);

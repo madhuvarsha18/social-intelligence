@@ -3,10 +3,12 @@ import { logger } from "../config/logger";
 import { collectComments } from "./comment.service";
 import { categorisePendingComplaints } from "./complaint.service";
 import { classifyPending } from "./sentiment.service";
+import { resolveHospital, type IdentityInput } from "./hospital.identity";
+import type { CollectionSnapshot } from "../models/Brand";
 
-interface EnrichBrand {
+interface EnrichBrand extends IdentityInput {
   _id: Types.ObjectId;
-  name: string;
+  collectionSnapshot?: CollectionSnapshot;
 }
 
 /**
@@ -15,10 +17,10 @@ interface EnrichBrand {
  */
 export async function enrichBrand(brand: EnrichBrand, postsPerPlatform: number): Promise<boolean> {
   try {
-    await collectComments(brand._id, postsPerPlatform);
-    await classifyPending(brand._id);
+    const commentsComplete = await collectComments(brand._id, resolveHospital(brand), postsPerPlatform, brand.collectionSnapshot?.postIds);
+    const sentimentComplete = await classifyPending(brand._id);
     await categorisePendingComplaints(brand._id, brand.name);
-    return true;
+    return commentsComplete && sentimentComplete;
   } catch (error) {
     logger.error({ err: error, brandId: brand._id }, "comments or sentiment failed");
     return false;

@@ -1,67 +1,47 @@
-import type { ComplaintGap, Competitors, GapRow, Verdict } from "../api";
+import type { Competitors, GapRow } from "../api";
+import { isWebLink } from "../format";
+import { platformLabel } from "../platform";
 
-const VERDICT_TEXT: Record<Verdict | ComplaintGap["verdict"], string> = {
-  ahead: "▲ Ahead",
-  behind: "▼ Behind",
-  level: "● Level",
-  unknown: "Not enough data",
-  worse: "▼ Gap to fix",
-  better: "▲ Strength",
-};
+const percent = (value: number | null) => value === null ? "—" : `${value}%`;
+const deltaText = (delta: number | null) => delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta} pts`;
 
-const verdictClass = (verdict: string) => (verdict === "ahead" || verdict === "better" ? "good" : verdict === "behind" || verdict === "worse" ? "bad" : "flat");
-
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-
-function formatMetric(row: GapRow, value: number | null) {
-  if (value === null) {
-    return "–";
-  }
-  return row.unit === "x" ? compact.format(value) : `${value}%`;
+function Evidence({ evidence }: { evidence?: GapRow["evidence"] }) {
+  const links = evidence?.filter(({ url }) => isWebLink(url)) ?? [];
+  return links.length ? (
+    <details className="gap-evidence">
+      <summary>Source examples</summary>
+      <ul>
+        {links.map(({ url, platform }, index) => (
+          <li key={`${url}-${index}`}><a href={url} target="_blank" rel="noreferrer">{platformLabel(platform)} source {index + 1} ↗</a></li>
+        ))}
+      </ul>
+    </details>
+  ) : <span className="muted">—</span>;
 }
 
-function formatGap(row: GapRow) {
-  if (row.delta === null) {
-    return "–";
-  }
-  return row.unit === "x" ? `${row.delta}x` : `${row.delta > 0 ? "+" : ""}${row.delta} pts`;
-}
-
-export function GapAnalysis({ gaps }: { gaps: Competitors["gaps"] }) {
-  const complaintGaps = gaps.complaints.filter((gap) => gap.verdict !== "level");
+export function GapAnalysis({ gaps, platforms }: { gaps: Competitors["gaps"]; platforms: string[] }) {
+  const sentiment = gaps.sentiment.map((row) => ({ ...row, name: row.metric }));
+  const complaint = gaps.complaints.filter((row) => row.verdict !== "level").map((row) => ({ ...row, name: `Complaints · ${row.label}` }));
   return (
     <section className="card">
-      <h3>Gap analysis</h3>
-      <p className="muted">Benchmarks use the average of sampled competitors.</p>
-      {gaps.highlights.length > 0 && (
-        <ul className="highlights">
-          {gaps.highlights.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      )}
-      <div className="scroll" tabIndex={0} role="region" aria-label="Competitive gaps">
+      <h2>Evidence from the comparison sample</h2>
+      <p className="muted">Peer figures average organisations meeting the sample requirements. Shared sources · {platforms.map(platformLabel).join(", ")}.</p>
+      {gaps.highlights.length > 0 && <ul className="highlights">{gaps.highlights.map((line) => <li key={line}>{line}</li>)}</ul>}
+      <div className="scroll" tabIndex={0} role="region" aria-label="Comparison gaps">
         <table className="gaps">
           <thead>
-            <tr><th>Metric</th><th>You</th><th>Competitors</th><th>Gap</th><th>Verdict</th></tr>
+            <tr><th scope="col">Metric</th><th scope="col">Primary</th><th scope="col">Peers</th><th scope="col">Difference</th>
+              <th scope="col">Sample size</th><th scope="col">Evidence</th></tr>
           </thead>
           <tbody>
-            {gaps.sentiment.map((row) => (
-              <tr key={row.metric}>
-                <th scope="row">{row.metric}</th>
-                <td>{formatMetric(row, row.you)}</td>
-                <td>{formatMetric(row, row.peers)}</td>
-                <td>{formatGap(row)}</td>
-                <td className={`verdict ${verdictClass(row.verdict)}`}>{VERDICT_TEXT[row.verdict]}</td>
-              </tr>
-            ))}
-            {complaintGaps.map((gap) => (
-              <tr key={gap.id}>
-                <th scope="row">Complaints: {gap.label}</th>
-                <td>{gap.you}%</td>
-                <td>{gap.peers}%</td>
-                <td>{gap.delta > 0 ? "+" : ""}{gap.delta} pts</td>
-                <td className={`verdict ${verdictClass(gap.verdict)}`}>{VERDICT_TEXT[gap.verdict]}</td>
+            {[...sentiment, ...complaint].map((row) => (
+              <tr key={row.name}>
+                <th scope="row">{row.name}</th>
+                <td>{percent(row.you)}</td>
+                <td>{percent(row.peers)}</td>
+                <td>{deltaText(row.delta)}</td>
+                <td>{row.sample ? `${row.sample.you} primary · ${row.sample.peers} across ${row.sample.peerCount} peers` : "—"}</td>
+                <td><Evidence evidence={row.evidence} /></td>
               </tr>
             ))}
           </tbody>

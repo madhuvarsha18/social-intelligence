@@ -1,16 +1,21 @@
 import { z } from "zod";
 import type { MonidClient } from "./monid.client";
-import type { CollectedPost } from "./post.types";
+import { reportedMetrics, type CollectedPost } from "./post.types";
 
 const youtubeVideoSchema = z.object({
   id: z.string(),
   url: z.string(),
   title: z.string().nullish(),
   text: z.string().nullish(),
+  description: z.string().nullish(),
+  channelId: z.string().nullish(),
+  channelHandle: z.string().nullish(),
+  channelName: z.string().nullish(),
+  channel: z.object({ id: z.string().nullish(), handle: z.string().nullish(), name: z.string().nullish() }).optional().catch(undefined),
   likes: z.number().nullish(),
   comments: z.number().nullish(),
   views: z.number().nullish(),
-  postedAt: z.coerce.date(),
+  postedAt: z.coerce.date().catch(new Date(0)),
 });
 
 const youtubeOutputSchema = z.object({ videos: z.array(youtubeVideoSchema) });
@@ -24,11 +29,13 @@ export function toVideoPosts(output: unknown): CollectedPost[] {
     externalId: video.id,
     url: video.url,
     title: video.title ?? "",
-    text: video.text ?? "",
+    text: video.description || video.text || "",
+    providerAccounts: [video.channelId, video.channelHandle, video.channel?.id, video.channel?.handle].filter((value): value is string => Boolean(value)),
     community: "",
     likes: video.likes ?? 0,
     comments: video.comments ?? 0,
     views: video.views ?? 0,
+    reportedMetrics: reportedMetrics(video),
     postedAt: video.postedAt,
   }));
 }

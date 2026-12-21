@@ -1,5 +1,13 @@
 const paths = {
   activity: "M3 12h4l3-7 4 14 3-7h4",
+  trend: "M3 4v16h18 M7 15l4-4 4 2 5-6 M16 7h4v4",
+  heart: "M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 8 8-8a5 5 0 0 0 0-7z",
+  compare: "M4 20h16 M7 16v-5 M12 16V5 M17 16V8",
+  chevron: "m9 6 6 6-6 6",
+  menu: "M4 6h16 M4 12h16 M4 18h16",
+  close: "m6 6 12 12 M18 6 6 18",
+  logout: "M11 4H5v16h6 M9 12h12 M17 8l4 4-4 4",
+  lock: "M6 10h12v10H6z M8 10V8a4 4 0 0 1 8 0v2",
   overview: "M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
   bookmark: "M6 4h12v16l-6-4-6 4z",
   news: "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5",

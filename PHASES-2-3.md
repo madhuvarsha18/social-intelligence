@@ -1,0 +1,72 @@
+# MGM Healthcare Intelligence · Phase 2 and 3
+
+## Hospital identities
+
+The default **MGM Healthcare, Chennai** analysis monitors the Chennai group. Search for a named unit to limit attribution to that unit. The identity registry records canonical names, supported aliases, markets, locations, official domains, verified account IDs, historical names and source URLs. Discovered organisations use the same schema and relevance code. [MGM Chennai network and campus announcement](https://mgmhealthcare.in/mgm-healthcare-completes-7-years-chennai/)
+
+| Identity | Verified evidence and attribution |
+| --- | --- |
+| MGM Healthcare, Aminjikarai | The flagship is on Nelson Manickam Road, Aminjikarai, Chennai. The MGM Healthcare site links to YouTube `UC7Wpo9j1vqnQm43UcwTm-sw` and `@mgmhealthcareindia`, Instagram `@mgmhealthcareindia`, and X `@MGMHealthcare`. Account matches use provider account metadata when available. [Official homepage](https://mgmhealthcare.in/) · [Official YouTube channel](https://www.youtube.com/channel/UC7Wpo9j1vqnQm43UcwTm-sw) |
+| MGM Malar, Adyar | Adyar is a separate unit. Malar Hospital became Fortis Malar, and its operating business transferred to MGM effective **1 February 2024**. Pre-transfer feedback stays outside current MGM metrics. Publication after the transfer alone provides insufficient evidence for old Fortis branding. [MGM Malar contact](https://mgmmalar.in/contact/) · [Former operator’s history and notice](https://www.fortismalarhospital.com/) · [Fortis Malar financial statements](https://www.fortishealthcare.com/drupal-data/2024-07/Fortis%20Malar%20Financials%202024.pdf#page=43) |
+| MGM Cancer Institute | Separate oncology unit in the Chennai network, near the flagship. [Official cancer institute](https://mgmcancerinstitute.in/) · [Visitor information](https://mgmcancerinstitute.in/visitors/) |
+
+For example, “MGM Healthcare Chennai heart transplant discussion at Aminjikarai” qualifies for the flagship. “MGM Malar Adyar patient experience” and “MGM Cancer Institute opens an oncology service” qualify for their respective units. “MGM Healthcare Chennai partners with MGM Resorts on community outreach” can qualify when the hospital is a substantive subject. MGM Resorts casino content, MGM Dizzee World rides, MGM Studios trailers, and MGM Hospital Warangal discussions are excluded. “MGM Hospital advice?”, a bare “Malar” reference, and an undated Fortis Malar account are held out pending evidence.
+
+## Search and relevance
+
+1. Reddit, YouTube, X and news use qualified plain-language hospital and location queries. Instagram uses the verified hospital hashtag where available or a hashtag derived from its qualified name. The main MGM group run supplements Reddit, YouTube and news with explicit Malar and Cancer Institute queries. Each comparison uses the primary query only. Openhandle uses a single page per platform and does not expand aliases into multiple requests. [Monid search and fetch examples](https://monid.ai/blog/guides/how-to-use-free-web-scraping-tools-for-page-data)
+2. Provider IDs and normalised links identify duplicates per monitored entity and platform. Queries and article URLs discard common tracking parameters. Where available, relevance uses titles, descriptions, captions, post bodies, dates, verified channel or account IDs, and location. Reddit communities supply context only. YouTube classification uses the text and metadata returned by the provider.
+3. Deterministic rules identify verified hospital signals, collisions, separate campuses, out-of-market names and historical references. Ambiguous content can go to OpenRouter in small batches after basic redaction. Inputs are delimited as untrusted JSON. Returned labels, entity IDs, unit IDs and evidence quotes are validated before acceptance. The certainty flag describes rule strength and carries no calibrated probability.
+4. Repository queries only publish current-version accepted records. This gate applies to mentions, engagement, sentiment, complaints, trends, news, discussions, comparison samples and comment-fetch targets. Comment queries additionally join to a currently relevant parent with the same relevance fingerprint. Generic replies and promotions are held out. Provider failures leave unverified items excluded. Reddit comment requests remain limited to 25.
+
+## Discovery and benchmarks
+
+Initial analysis tries discovery for its verified market. **Refresh competitors** runs a new discovery. The server searches current public results through Monid TinyFish and fetches a bounded set of candidate pages. It accepts the model’s proposed candidate only when checked quotes in a fetched official page establish its name, market and operational signals, and that page supplies overlapping specialty evidence. Supporting URLs, verification dates, overlap, and statuses are stored in MongoDB. A model can only propose an indexed result from the fetched pages. Discovery failure retains verified records with their original timestamps. Manual entries awaiting verification stay visible and can be removed or retried. Removal untracks a peer and preserves its records. Opening a saved analysis reads stored results.
+
+Apollo Greams Road and SIMS illustrate the source evidence the discovery pipeline can evaluate. Apollo’s own pages identify a Chennai campus and heart/lung transplantation services. SIMS publishes its Chennai organ transplantation programme. Neither is seeded into competitor discovery or automatically presented as a verified peer. [Apollo Greams Road](https://www.apollohospitals.com/hospitals/apollo-hospitals-greams-road-chennai) · [Apollo heart and lung programme](https://www.apollohospitals.com/chennai/clinical-excellence/transplants/heart-lung-transplant) · [SIMS organ transplantation](https://www.simshospitals.com/services/organ-transplant)
+
+- Peer order reflects the number of verified overlapping specialties, with alphabetical ties. Market matching uses text-verified city evidence. Positioning is shown when supported by quoted source text. Catchment overlap is a market-level proxy. The implementation has no measured travel catchment or patient segment data.
+- Use **Collect sample** on a verified peer to obtain comparable data. It uses the same primary-query policy and per-source limits as the primary sample. Comparison uses the intersection of successful platforms with no pending relevance classification, the latest compatible snapshots at most seven days old, and the intersection of their publication windows. Undated records are excluded from dated comparison. The initial group run’s extra unit queries still contribute to its broader overview.
+- **Public mentions** counts unique accepted posts. **Share of monitored mentions** divides a hospital’s accepted posts by all accepted posts in the common sample. Platform likes, comments and views are shown separately when reported. Views are platform counts. Separate likes and comments may cover different subsets of posts.
+- **Public sentiment** is the positive, neutral and negative split of classified accepted posts and comments. Coverage divides classified items by eligible items. Complaint shares use categorised public complaints. Gap rows show the primary value, the mean across eligible peers, the difference, denominators, participating peer count and source examples where available. Medical outcomes, verified incidents and clinical quality are outside these measurements.
+
+| Optional backend setting | Default |
+| --- | --- |
+| `HOSPITAL_DISCOVERY_TTL_DAYS` | 14 days between successful automatic discoveries. After failure, ordinary analysis waits one hour before trying again. Manual refresh remains available. |
+| `HOSPITAL_COMPARE_DAYS` | 30-day publication window. |
+| `HOSPITAL_COMPARE_MIN_LABELLED` | 15 classified items per organisation for sentiment gaps. |
+| `HOSPITAL_COMPARE_MIN_COMPLAINTS` | 8 categorised complaints per organisation for complaint gaps. |
+| `HOSPITAL_COMPARE_MIN_COVERAGE` | 0.50. Applied to sentiment coverage and to complaint classification coverage among negative items. |
+
+## Database and safe reclassification
+
+The new `competitors` collection stores verification evidence and tracking links. Saved brand records can hold a hospital profile, discovery metadata and the latest comparison collection snapshot. Posts, comments and news carry relevance status, a versioned fingerprint, audit signals and timestamps. New partial unique indexes cover normalised post and article identifiers; the existing provider-ID and original article URL indexes remain in place. Review index creation permissions in the deployment database before rollout.
+
+1. Use a local or staging copy with a known backup. Leave collection and refresh actions idle during an apply pass. Get the saved analysis ID from the dashboard URL or `GET /api/brands`. Existing content without current relevance metadata stays out of analytics during review.
+2. From `backend`, preview a bounded deterministic pass. The default is read-only, reports counts by record type and status, and skips AI.
+
+   `npm run reclassify -- --brand <brand-id> --dry-run --limit 500`
+
+3. Review the totals, then explicitly mark the records. The command preserves records and source text. It invalidates prior sentiment and complaint labels on reprocessed records, so only relevant content is eligible for fresh labels. The `more` flags indicate whether another pass is needed.
+
+   `npm run reclassify -- --brand <brand-id> --apply --limit 500`
+
+4. `--retry-deferred` includes rows held for further evidence. `--use-ai` opts into bounded OpenRouter calls, including when combined with dry-run. `--allow-remote` permits a configured remote database and should only be used after checking the destination and approving the scope. There is no startup migration or scheduled reclassification. Run a fresh analysis after the review to populate a current comparison sample and resume enrichment.
+
+## Local checks and operating costs
+
+- Run `npm --prefix backend test`, `npm --prefix backend run build`, and `npm --prefix frontend run build`. Tests use controlled provider responses. Set `MGM_TEST_MONGO_URI` for the optional full pipeline test to a disposable local database matching `mongodb://127.0.0.1:<port>/mgm_fixture_<name>`. The suite creates fixture records there and leaves them for inspection.
+- To exercise the dashboard locally, start the configured local MongoDB instance, then run `npm --prefix backend run dev` and `npm --prefix frontend run dev` in separate shells. Opening the dashboard or a saved analysis is read-only. **Run analysis**, **Refresh competitors**, and **Collect sample** invoke configured providers. Use the mocked test suite for verification without provider charges.
+- Monid discovery and collection calls use `maxCost: 0`. A discovery uses up to two market searches and one public-page fetch batch, plus a target lookup/fetch when the input hospital lacks a verified identity. OpenRouter completions and configured Openhandle calls may be billable. Deterministic filtering, decision fingerprints, capped batches, request budgets, an authentication backoff, discovery caching and existing MongoDB daily limits bound the work. OpenRouter’s read-only key and model endpoints confirmed the local configured key and model listing. A paid completion was outside that check. [OpenRouter key endpoint](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key) · [OpenRouter model catalogue](https://openrouter.ai/docs/api/api-reference/models/get-models)
+- A hospital may be absent when official pages are inaccessible, metadata is thin, or the operating evidence cannot be substantiated. A verified competitor may have no public comparison sample. The app performs bounded user-triggered refreshes. No paid background provider or job runner was added.
+- Before commercial use, confirm each provider and platform’s collection, redistribution, retention and commercial licensing terms, and review permitted purposes, data subject handling, processor terms, data transfers, access controls and redaction with counsel. Pattern-based redaction does not remove every name or health detail in free text or at the linked source. The prototype does not establish healthcare privacy compliance. [India Digital Personal Data Protection Act](https://www.indiacode.nic.in/indiacode/handle/123456789/22037?view_type=browse) · [Gazetted 2025 rules](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf)
+
+## Files
+
+- New backend models and gates are `models/Competitor.ts`, `models/Relevance.ts` and `repositories/eligible-comments.ts`.
+- New services are `content-key.ts`, `hospital.identity.ts`, `hospital.discovery.ts`, `relevance.service.ts`, `competitor.registry.ts`, `provider-budget.ts` and `reclassification.service.ts`. The command entry point is `backend/src/reclassify.ts`.
+- Modified backend models are `Brand.ts`, `Comment.ts`, `Complaint.ts`, `NewsItem.ts` and `SocialPost.ts`. Modified repositories are `brand.repository.ts`, `comment.repository.ts`, `complaint.repository.ts`, `news.repository.ts`, `post.repository.ts` and `sentiment.repository.ts`.
+- Modified backend entry points and configuration are `backend/package.json`, `config/env.ts`, `controllers/analytics.controller.ts`, `controllers/brand.controller.ts`, `routes/analytics.routes.ts` and `routes/brand.routes.ts`.
+- Modified existing services are `analysis.service.ts`, `comment.service.ts`, `comparison.summary.ts`, `competitor.metrics.ts`, `competitor.service.ts`, `complaint.service.ts`, `enrichment.service.ts`, `insights.builder.ts`, `instagram.service.ts`, `label.pipeline.ts`, `llm.prompts.ts`, `mention.service.ts`, `monid.client.ts`, `news.collectors.ts`, `news.service.ts`, `openhandle.client.ts`, `openrouter.client.ts`, `post.types.ts`, `processing.service.ts`, `reddit.service.ts`, `sentiment.service.ts` and `youtube.service.ts`. The model-only `competitor.suggest.ts` module was removed.
+- The Phase 1 shell, search and editorial layout were reused. Phase 2 and 3 update `App.tsx`, `api.ts`, `analysisData.ts`, `PostList.tsx`, `styles.css`, and the dashboard’s `Dashboard`, `CompetitorManager`, `CompetitorsSection`, `CompareCharts`, `ComplaintHeatmap` and `GapAnalysis` components.
+- Automated coverage was added in `backend/tests/hospital.discovery.test.ts`, `hospital.relevance.test.ts` and `hospital.pipeline.test.ts`, with comparison expectations updated in `sections.test.ts`.

@@ -1,21 +1,15 @@
-import type { Types } from "mongoose";
 import { findAllPostsByBrand } from "../repositories/post.repository";
+import type { getBrand } from "./brand.service";
 import { getCompetitorComparison } from "./competitor.service";
 import { getComplaintSummary } from "./complaint.service";
 import { buildTimeline, findFrequentTerms, findTopCommunities, rankByEngagement } from "./insights.service";
 import { getNewsSummary } from "./news.service";
 import { getSentimentSummary } from "./sentiment.service";
-
-interface InsightBrand {
-  _id: Types.ObjectId;
-  name: string;
-  searchQuery: string;
-}
+import { hospitalQueries, resolveHospital } from "./hospital.identity";
 
 /** Everything the dashboard shows beyond the basic totals, grouped by dashboard section. */
-export async function buildInsights(brand: InsightBrand) {
-  const [allPosts, sentiment, complaints, news, comparison] = await Promise.all([
-    findAllPostsByBrand(brand._id),
+export async function buildInsights(brand: Awaited<ReturnType<typeof getBrand>>, allPosts: Awaited<ReturnType<typeof findAllPostsByBrand>>) {
+  const [sentiment, complaints, news, comparison] = await Promise.all([
     getSentimentSummary(brand._id),
     getComplaintSummary(brand._id),
     getNewsSummary(brand._id),
@@ -27,7 +21,7 @@ export async function buildInsights(brand: InsightBrand) {
     trends: {
       news,
       timeline: buildTimeline(allPosts, new Date()),
-      terms: findFrequentTerms(allPosts, brand.searchQuery),
+      terms: findFrequentTerms(allPosts, hospitalQueries(resolveHospital(brand)).reddit.join(" ")),
       communities: findTopCommunities(allPosts),
     },
     competitors: comparison,

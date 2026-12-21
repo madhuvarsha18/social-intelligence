@@ -1,19 +1,19 @@
 import type { ComplaintTheme, Post, Quote, Sentiment } from "../api";
-import { formatShare, isWebLink } from "../format";
+import { compactNumber, feedbackExcerpt, formatShare, isWebLink } from "../format";
 import { PlatformLabel } from "../PlatformLabel";
 import { Donut } from "./Donut";
 import { RankedBars } from "./RankedBars";
-import { SENTIMENT_LEVELS, SentimentBar, sumCounts } from "./SentimentBar";
+import { SENTIMENT_LEVELS, SentimentBar, SentimentKey, sumCounts } from "./SentimentBar";
 
 function Voices({ title, examples, tone }: { title: string; examples: Quote[]; tone: "positive" | "negative" }) {
   return (
     <section className="card">
-      <h3><i className={`swatch ${tone}`} aria-hidden="true" />{title}</h3>
+      <h2><i className={`swatch ${tone}`} aria-hidden="true" />{title}</h2>
       {examples.length === 0 && <p className="panel-empty">No representative feedback available.</p>}
       <ul className="voices">
         {examples.map((example, index) => (
           <li key={`${example.url}-${index}`}>
-            <blockquote>{example.text}</blockquote>
+            <blockquote>{feedbackExcerpt(example.text)}</blockquote>
             <div className="voice-meta muted">
               <PlatformLabel platform={example.platform} badge />
               <span>{example.kind}</span>
@@ -26,17 +26,19 @@ function Voices({ title, examples, tone }: { title: string; examples: Quote[]; t
   );
 }
 
-export function SentimentCard({ sentiment, concerns = [], recentPosts = [], compact = false }: {
+export function SentimentCard({ sentiment, concerns = [], recentPosts = [], compact = false, incomplete = false }: {
   sentiment?: Sentiment;
   concerns?: ComplaintTheme[];
   recentPosts?: Post[];
   compact?: boolean;
+  incomplete?: boolean;
 }) {
-  const total = sentiment ? sumCounts(sentiment.total) : undefined;
+  const classified = sentiment ? sumCounts(sentiment.total) : undefined;
+  const total = incomplete && classified === 0 ? undefined : classified;
   const distribution = (
-    <section className="card sentiment-distribution">
-      <h3>{compact ? "Sentiment overview" : "Sentiment distribution"}</h3>
-      <p className="muted">Classified posts and comments</p>
+    <section className="card sentiment-distribution" data-compact={compact}>
+      <h2>{compact ? "Public sentiment" : "Sentiment distribution"}</h2>
+      <p className="muted">AI-classified public posts and comments</p>
       <div className="sentiment-summary">
         <Donut label="Classified" total={total} segments={SENTIMENT_LEVELS.map(({ key }) => ({
           id: key, value: sentiment?.total[key], color: `var(--${key})`,
@@ -45,14 +47,14 @@ export function SentimentCard({ sentiment, concerns = [], recentPosts = [], comp
           {SENTIMENT_LEVELS.map(({ key, label }) => (
             <div key={key}>
               <dt><i className={`swatch ${key}`} aria-hidden="true" />{label}</dt>
-              <dd className="numeric" title={sentiment?.total[key].toLocaleString()}>
-                {total && sentiment ? formatShare.format(sentiment.total[key] / total) : "—"}
+              <dd className="numeric">
+                {total && sentiment ? <>{formatShare.format(sentiment.total[key] / total)} <small className="muted">({compactNumber.format(sentiment.total[key])})</small></> : <span aria-label="Unavailable">—</span>}
               </dd>
             </div>
           ))}
         </dl>
       </div>
-      {!total && <p className="muted">No classified feedback available.</p>}
+      {!total && <p className="panel-empty">{incomplete ? "Sentiment coverage is incomplete." : sentiment ? "Insufficient sentiment data." : "Sentiment appears after analysis."}</p>}
       {!compact && recentPosts.length > 0 && (
         <p className="muted sentiment-sample">
           {recentPosts.filter((post) => !post.sentiment).length} of {recentPosts.length} recent posts have no sentiment label.
@@ -67,15 +69,16 @@ export function SentimentCard({ sentiment, concerns = [], recentPosts = [], comp
       <div className="pair">
         {distribution}
         <section className="card">
-          <h3>Sentiment by platform</h3>
+          <h2>Sentiment by platform</h2>
           <p className="muted">Share of positive, neutral and negative classifications</p>
-          {sentiment.byPlatform.length > 0 ? (
-            <ul className="splatforms">
+          {sentiment.byPlatform.some((entry) => sumCounts(entry) > 0) ? (
+            <><SentimentKey /><ul className="splatforms">
               {sentiment.byPlatform.map(({ platform, ...counts }) => (
-                <li key={platform}><PlatformLabel platform={platform} /><SentimentBar counts={counts} />
+                <li key={platform}><PlatformLabel platform={platform} />
+                  {sumCounts(counts) > 0 ? <SentimentBar counts={counts} /> : <span className="muted">No classified items</span>}
                   <span className="numeric count">{sumCounts(counts).toLocaleString()}</span></li>
               ))}
-            </ul>
+            </ul></>
           ) : <p className="panel-empty">No platform-level classifications available.</p>}
         </section>
       </div>
@@ -83,7 +86,7 @@ export function SentimentCard({ sentiment, concerns = [], recentPosts = [], comp
         <Voices title="Positive feedback" tone="positive" examples={sentiment.positiveExamples} />
         <Voices title="Negative feedback" tone="negative" examples={sentiment.negativeExamples} />
       </div>
-      <RankedBars title="Common consumer concerns" note="Counts from categorised complaints"
+      <RankedBars title="Reported concerns" note="Counts from categorised complaints"
         items={concerns.map(({ label, count }) => ({ label, count }))} />
     </>
   );

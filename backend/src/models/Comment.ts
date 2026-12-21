@@ -2,6 +2,8 @@ import { model, Schema, type Types } from "mongoose";
 import { PLATFORMS, type Platform } from "./SocialPost";
 import { COMPLAINT_IDS, type ComplaintCategory } from "./Complaint";
 import { SENTIMENTS, type Sentiment } from "./Sentiment";
+import { relevanceSchema } from "./Relevance";
+import type { Relevance } from "../services/relevance.service";
 
 /** Comment authors are deliberately not stored. */
 export interface NewComment {
@@ -15,6 +17,8 @@ export interface NewComment {
   postedAt: Date;
   sentiment?: Sentiment;
   complaintCategory?: ComplaintCategory;
+  relevance?: Relevance;
+  parentFingerprint?: string;
 }
 
 const commentSchema = new Schema<NewComment>(
@@ -29,6 +33,8 @@ const commentSchema = new Schema<NewComment>(
     postedAt: { type: Date, required: true },
     sentiment: { type: String, enum: SENTIMENTS },
     complaintCategory: { type: String, enum: COMPLAINT_IDS },
+    relevance: relevanceSchema,
+    parentFingerprint: String,
   },
   { timestamps: true },
 );

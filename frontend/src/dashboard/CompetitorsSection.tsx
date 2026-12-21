@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { dashboardData, ENGAGEMENT, sumAvailable, type MonthlySeries, type SourceStats } from "../analysisData";
-import { fetchAnalysis, type Analysis } from "../api";
+import type { Analysis, Competitors } from "../api";
+import { publicationDate } from "../format";
+import { platformLabel } from "../platform";
+import type { MonthlySeries } from "../analysisData";
 import { ComplaintHeatmap } from "./ComplaintHeatmap";
 import { brandSeries, ComparisonTable, GroupedEngagement, SentimentCompare, ShareOfVoice } from "./CompareCharts";
 import { CompetitorManager } from "./CompetitorManager";
@@ -12,71 +13,49 @@ interface Props {
   isBusy: boolean;
   onAdd: (name: string, location: string) => void;
   onRemove: (competitorId: string) => void;
+  onCollect: (competitorId: string) => void;
+  onRefresh: () => void;
 }
 
-function compareSnapshots(records: Analysis[]) {
-  const dates = new Map<string, Map<string, number>>();
-  const metrics = new Map<string, SourceStats["engagement"]>();
-  const timeline: MonthlySeries = { months: [], platforms: [], olderCount: 0, undatedCount: 0 };
-  for (const record of records) {
-    const { sources, mentions, timeline: savedTimeline } = dashboardData(record);
-    const id = record.brand._id;
-    const values: SourceStats["engagement"] = {};
-    for (const { key } of ENGAGEMENT) values[key] = sumAvailable(sources.map(({ engagement }) => engagement[key]));
-    metrics.set(id, values);
-    timeline.platforms.push(id);
-    timeline.olderCount += savedTimeline.olderCount;
-    timeline.undatedCount += savedTimeline.undatedCount;
-    for (const { month, counts } of savedTimeline.months) {
-      const totals = dates.get(month) ?? new Map<string, number>();
-      const total = sumAvailable([...counts.values()]) ?? (mentions === 0 ? 0 : undefined);
-      if (total !== undefined) totals.set(id, total);
-      dates.set(month, totals);
-    }
-  }
-  timeline.months = [...dates].sort(([a], [b]) => a.localeCompare(b)).map(([month, counts]) => ({ month, counts }));
-  return { timeline, metrics };
+function comparisonTimeline(brands: Competitors["brands"]): MonthlySeries {
+  const map = new Map<string, Map<string, number>>();
+  const sources = brands.map((brand) => ({ id: brand.id, counts: new Map(brand.timeline.map(({ month, count }) => [month, count])) }));
+  const months = [...new Set(brands.flatMap((brand) => brand.timeline.map(({ month }) => month)))].sort();
+  for (const month of months) map.set(month, new Map(sources.map(({ id, counts }) => [id, counts.get(month) ?? 0])));
+  return { months: [...map].map(([month, counts]) => ({ month, counts })),
+    platforms: sources.map(({ id }) => id), olderCount: 0, undatedCount: 0 };
 }
 
-export function CompetitorsSection({ analysis, isBusy, onAdd, onRemove }: Props) {
+export function CompetitorsSection({ analysis, ...controls }: Props) {
   const { competitors } = analysis.insights;
-  const [saved, setSaved] = useState<{ source: Analysis; peers: Analysis[]; failures: number }>();
-  useEffect(() => {
-    if (competitors.competitors.length === 0) return;
-    const controller = new AbortController();
-    void Promise.allSettled(competitors.competitors.map(({ id }) => fetchAnalysis(id, controller.signal))).then((results) => {
-      if (controller.signal.aborted) return;
-      const peers = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
-      setSaved({ source: analysis, peers, failures: results.length - peers.length });
-    });
-    return () => controller.abort();
-  }, [analysis, competitors.competitors]);
-
-  const snapshot = saved?.source === analysis ? saved : undefined;
-  const { timeline, metrics } = compareSnapshots([analysis, ...(snapshot?.peers ?? [])]);
-  const series = new Map(competitors.brands.map((brand) => [brand.id, brandSeries(brand)]));
-
+  const { methodology, brands, gaps, themes } = competitors;
+  const comparable = brands.filter(({ posts }) => posts !== null);
+  const series = new Map(comparable.map((brand) => [brand.id, brandSeries(brand)]));
   return (
     <div className="stack-cards">
-      <CompetitorManager brand={analysis.brand.name} competitors={competitors.competitors} isBusy={isBusy} onAdd={onAdd} onRemove={onRemove} />
-      {competitors.competitors.length > 0 && (
+      <CompetitorManager brand={analysis.brand.name} comparison={competitors} {...controls} />
+      {methodology.basis === "unavailable" ? (
+        <section className="card"><h2>Comparison unavailable</h2>
+          <p className="panel-empty">Collect recent samples for the primary organisation and a verified competitor with a shared source.</p>
+        </section>
+      ) : (
         <>
-          {!snapshot && <p className="muted" role="status">Loading saved competitor details…</p>}
-          {!!snapshot?.failures && <p className="notice notice-warning" role="status">Some saved competitor details could not be loaded.</p>}
-          <ComparisonTable brands={competitors.brands} themes={competitors.themes} metrics={metrics} />
-          <TimelineChart title="Monthly mentions by brand" timeline={timeline}
-            getSeries={(id) => series.get(id) ?? { name: "Unknown brand", color: "#a0aec3" }} />
-          <div className="pair">
-            <ShareOfVoice brands={competitors.brands} />
-            <GroupedEngagement brands={competitors.brands} metrics={metrics} />
+          <div className="notice">
+            <strong>{publicationDate(methodology.startAt)} – {publicationDate(methodology.endAt)}</strong>
+            <span>Shared sources · {methodology.platforms.map(platformLabel).join(", ")}. Each platform contributes its latest bounded sample.</span>
           </div>
-          <SentimentCompare brands={competitors.brands} />
-          <ComplaintHeatmap brands={competitors.brands} themes={competitors.themes} />
-          {competitors.hasEnoughData ? (
-            <GapAnalysis gaps={competitors.gaps} />
-          ) : (
-            <section className="card"><h3>Gap analysis</h3><p className="muted">The comparison needs more classified feedback.</p></section>
-          )}
+          <ComparisonTable brands={comparable} />
+          <TimelineChart title="Sampled public mentions by organisation" timeline={comparisonTimeline(comparable)}
+            getSeries={(id) => series.get(id) ?? { name: id, color: "var(--source-other)" }} />
+          <div className="pair">
+            <ShareOfVoice brands={comparable} />
+            <GroupedEngagement brands={comparable} />
+          </div>
+          <SentimentCompare brands={comparable} />
+          <ComplaintHeatmap brands={comparable} themes={themes} minComplaints={methodology.rules.minComplaints} minCoverage={methodology.rules.minCoverage} />
+          {competitors.hasEnoughData
+            ? <GapAnalysis gaps={gaps} platforms={methodology.platforms} />
+            : <section className="card"><h2>Gap analysis</h2><p className="panel-empty">Insufficient comparable feedback for a gap finding.</p></section>}
         </>
       )}
     </div>

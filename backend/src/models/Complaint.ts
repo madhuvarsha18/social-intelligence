@@ -6,19 +6,23 @@ export const COMPLAINT_IDS = [
   "staff_behaviour",
   "facilities",
   "technical",
+  "appointments",
+  "discharge",
   "other",
   "unrelated",
 ] as const;
 export type ComplaintCategory = (typeof COMPLAINT_IDS)[number];
 
 export const COMPLAINT_LABELS: Record<ComplaintCategory, string> = {
-  service_support: "Service & support",
+  service_support: "Patient support",
   wait_time: "Delays & waiting",
-  pricing_billing: "Pricing & billing",
-  quality: "Quality & results",
-  staff_behaviour: "Staff behaviour",
+  pricing_billing: "Billing & insurance",
+  quality: "Reported treatment experience",
+  staff_behaviour: "Staff communication & conduct",
   facilities: "Facilities & hygiene",
-  technical: "Technical problems",
+  technical: "Digital access & technical issues",
+  appointments: "Appointment availability",
+  discharge: "Discharge experience",
   other: "Other",
   unrelated: "Not about the brand",
 };

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildComparison, type BrandMetrics } from "../src/services/comparison.summary";
-import { parseCompetitors } from "../src/services/competitor.suggest";
 import { summariseComplaints, type ComplaintItem } from "../src/services/complaint.summary";
 import { toNewsItems } from "../src/services/news.collectors";
 import { summariseNews } from "../src/services/news.summary";
 
-const brand = (id: string, positive: number, negative: number, complaints: Record<string, number>, reach = 1000): BrandMetrics => ({
-  id, name: id, isClient: id === "you", reach, posts: 10, sentiment: { positive, neutral: 10, negative }, complaints,
+const brand = (id: string, positive: number, negative: number, complaints: Record<string, number>): BrandMetrics => ({
+  id, name: id, isClient: id === "you", posts: 10, sentiment: { positive, neutral: 10, negative }, complaints,
+  eligibleItems: positive + negative + 12, sentimentByPlatform: [], platforms: [], timeline: [], engagement: {},
+  evidence: { positive: [], negative: [], complaints: {} },
 });
 
 const complaint = (category: ComplaintItem["category"], likes: number): ComplaintItem => ({
@@ -39,23 +40,16 @@ test("news results keep readable dates and drop unreadable ones", () => {
   assert.deepEqual(toNewsItems(null), []);
 });
 
-test("competitor suggestions drop the brand itself and repeats", () => {
-  const reply = '{"competitors":[{"name":"Acme","searchQuery":"Acme Chennai"},{"name":"Beta","searchQuery":"Beta Chennai"},{"name":"beta","searchQuery":"beta"}]}';
-  assert.deepEqual(parseCompetitors(reply, "acme").map((c) => c.name), ["Beta"]);
-  assert.deepEqual(parseCompetitors("no json", "acme"), []);
-});
-
 test("gap analysis compares you with the competitor average", () => {
   const result = buildComparison(
-    brand("you", 5, 20, { staff_behaviour: 8, wait_time: 2 }, 500),
-    [brand("a", 30, 5, { wait_time: 5, staff_behaviour: 1 }, 5000), brand("b", 30, 5, { wait_time: 4 }, 3000)],
+    brand("you", 5, 20, { staff_behaviour: 8, wait_time: 2 }),
+    [brand("a", 30, 15, { wait_time: 8, staff_behaviour: 1 }), brand("b", 30, 15, { wait_time: 8 })],
   );
   const row = (metric: string) => result.gaps.sentiment.find((r) => r.metric === metric)!;
-  assert.equal(row("Positive sentiment").verdict, "behind");
-  assert.equal(row("Negative sentiment").verdict, "behind");
-  assert.equal(row("Audience reach").verdict, "behind");
-  assert.equal(result.gaps.complaints[0].id, "staff_behaviour");
-  assert.equal(result.gaps.complaints[0].verdict, "worse");
+  assert.equal(row("Positive public sentiment").verdict, "behind");
+  assert.equal(row("Negative public sentiment").verdict, "behind");
+  assert.equal(row("Positive public sentiment").sample.peerCount, 2);
+  assert.equal(result.gaps.complaints.find(({ id }) => id === "staff_behaviour")?.verdict, "worse");
   assert.equal(result.hasEnoughData, true);
 });
 

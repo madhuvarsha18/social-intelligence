@@ -1,35 +1,43 @@
-import type { Model, Types } from "mongoose";
+import type { PipelineStage, Types } from "mongoose";
 import type { Sentiment } from "../models/Sentiment";
 import { CommentModel } from "../models/Comment";
+import { accepted } from "../models/Relevance";
 import { SocialPostModel } from "../models/SocialPost";
+import { eligibleComments } from "./eligible-comments";
+import type { PostScope } from "./post.repository";
 
 const EXAMPLES_PER_SENTIMENT = 3;
+interface Row { platform: string; sentiment: string; count: number }
+interface QuoteRow { platform: string; text: string; postUrl: string; likes: number; postedAt: Date }
 
-async function countByPlatformAndSentiment(model: Model<any>, brandId: Types.ObjectId) {
-  return model.aggregate<{ platform: string; sentiment: string; count: number }>([
-    { $match: { brandId, sentiment: { $exists: true } } },
-    { $group: { _id: { platform: "$platform", sentiment: "$sentiment" }, count: { $sum: 1 } } },
-    { $project: { _id: 0, platform: "$_id.platform", sentiment: "$_id.sentiment", count: 1 } },
-  ]);
+export function commentScope(scope: PostScope) {
+  const { _id, ...rest } = scope;
+  return _id ? { ...rest, postId: _id } : rest;
 }
 
-export async function countSentiments(brandId: Types.ObjectId) {
+export async function countSentiments(brandId: Types.ObjectId, scope: PostScope = {}) {
+  const pipeline: PipelineStage[] = [
+    { $group: { _id: { platform: "$platform", sentiment: { $ifNull: ["$sentiment", "unclassified"] } }, count: { $sum: 1 } } },
+    { $project: { _id: 0, platform: "$_id.platform", sentiment: "$_id.sentiment", count: 1 } },
+  ];
   const [posts, comments] = await Promise.all([
-    countByPlatformAndSentiment(SocialPostModel, brandId),
-    countByPlatformAndSentiment(CommentModel, brandId),
+    SocialPostModel.aggregate<Row>([{ $match: { brandId, ...accepted, ...scope } }, ...pipeline]),
+    CommentModel.aggregate<Row>([...eligibleComments({ brandId, ...commentScope(scope) }), ...pipeline]),
   ]);
   return [...posts, ...comments];
 }
 
-/** The most-liked posts and comments with a given sentiment. */
-export async function findSentimentExamples(brandId: Types.ObjectId, sentiment: Sentiment) {
-  const filter = { brandId, sentiment };
+export async function findSentimentExamples(brandId: Types.ObjectId, sentiment: Sentiment, scope: PostScope = {}, limit = EXAMPLES_PER_SENTIMENT) {
   const [posts, comments] = await Promise.all([
-    SocialPostModel.find(filter).sort({ likes: -1 }).limit(EXAMPLES_PER_SENTIMENT).select("platform title text url likes").lean(),
-    CommentModel.find(filter).sort({ likes: -1 }).limit(EXAMPLES_PER_SENTIMENT).select("platform text postUrl likes").lean(),
+    SocialPostModel.find({ brandId, sentiment, ...accepted, ...scope }).sort({ likes: -1 }).limit(limit)
+      .select("platform title text url likes postedAt").lean(),
+    CommentModel.aggregate<QuoteRow>([
+      ...eligibleComments({ brandId, sentiment, ...commentScope(scope) }),
+      { $sort: { likes: -1 } }, { $limit: limit }, { $project: { platform: 1, text: 1, postUrl: 1, likes: 1, postedAt: 1 } },
+    ]),
   ]);
   return [
-    ...posts.map((post) => ({ platform: post.platform, text: post.title || post.text, url: post.url, likes: post.likes, kind: "post" as const })),
-    ...comments.map((comment) => ({ platform: comment.platform, text: comment.text, url: comment.postUrl, likes: comment.likes, kind: "comment" as const })),
+    ...posts.map((post) => ({ platform: post.platform, text: post.title || post.text, url: post.url, likes: post.likes, postedAt: post.postedAt, kind: "post" as const })),
+    ...comments.map((comment) => ({ platform: comment.platform, text: comment.text, url: comment.postUrl, likes: comment.likes, postedAt: comment.postedAt, kind: "comment" as const })),
   ];
 }

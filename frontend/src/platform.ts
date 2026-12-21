@@ -9,11 +9,11 @@ interface PlatformInfo {
 }
 
 const PLATFORMS = new Map<string, PlatformInfo>([
-  ["reddit", { name: "Reddit", icon: "reddit", color: "#FF4500", views: "unavailable" }],
-  ["youtube", { name: "YouTube", icon: "youtube", color: "#FF0033", views: "video" }],
-  ["instagram", { name: "Instagram", icon: "instagram", color: "#E1306C" }],
-  ["threads", { name: "Threads", icon: "threads", color: "#E7E9EA" }],
-  ["x", { name: "X (Twitter)", icon: "x", color: "#1D9BF0" }],
+  ["reddit", { name: "Reddit", icon: "reddit", color: "var(--source-reddit)", views: "unavailable" }],
+  ["youtube", { name: "YouTube", icon: "youtube", color: "var(--source-youtube)", views: "video" }],
+  ["instagram", { name: "Instagram", icon: "instagram", color: "var(--source-instagram)" }],
+  ["threads", { name: "Threads", icon: "threads", color: "var(--source-threads)" }],
+  ["x", { name: "X (Twitter)", icon: "x", color: "var(--source-x)" }],
 ]);
 
 export function platformId(platform: string): string {
@@ -26,7 +26,7 @@ export function platformInfo(platform: string): PlatformInfo {
   return PLATFORMS.get(platformId(platform)) ?? {
     name: name ? name[0].toUpperCase() + name.slice(1) : "Unknown platform",
     icon: "sources",
-    color: "#A0AEC3",
+    color: "var(--source-other)",
   };
 }
 

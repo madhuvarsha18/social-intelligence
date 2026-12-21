@@ -7,9 +7,9 @@ export interface Brand {
 export interface PlatformSummary {
   platform: string;
   posts: number;
-  likes: number;
-  comments: number;
-  views: number;
+  likes?: number;
+  comments?: number;
+  views?: number;
 }
 
 export type SentimentLabel = "positive" | "neutral" | "negative";
@@ -27,6 +27,9 @@ export interface Post {
   views: number;
   postedAt: string;
   sentiment?: SentimentLabel;
+  reportedMetrics?: ("likes" | "comments" | "views")[];
+  relevance?: { matchedHospitalUnitId?: string };
+  hospitalUnit?: string;
 }
 
 export interface Quote {
@@ -89,14 +92,21 @@ export interface ComparedBrand {
   id: string;
   name: string;
   isClient: boolean;
-  reach: number;
-  posts: number;
+  posts: number | null;
+  engagement: { likes?: number; comments?: number; views?: number };
   sentiment: SentimentCounts;
   complaints: Record<string, number>;
   labelled: number;
+  eligibleItems: number;
+  coverage: number | null;
+  sentimentSufficient: boolean;
   complaintTotal: number;
   positiveShare: number | null;
+  neutralShare: number | null;
   negativeShare: number | null;
+  platforms: PlatformSummary[];
+  timeline: { month: string; count: number }[];
+  sentimentByPlatform: ({ platform: string } & SentimentCounts)[];
 }
 
 export type Verdict = "ahead" | "behind" | "level" | "unknown";
@@ -108,6 +118,8 @@ export interface GapRow {
   peers: number | null;
   delta: number | null;
   verdict: Verdict;
+  sample?: ComparisonSample;
+  evidence?: ComparisonEvidence[];
 }
 
 export interface ComplaintGap {
@@ -117,14 +129,48 @@ export interface ComplaintGap {
   peers: number;
   delta: number;
   verdict: "worse" | "better" | "level";
+  sample?: ComparisonSample;
+  evidence?: ComparisonEvidence[];
+}
+
+type ComparisonSample = { you: number; peers: number; peerCount: number };
+type ComparisonEvidence = { platform: string; url: string; text: string };
+
+export interface TrackedHospital {
+  id: string;
+  analysisId?: string;
+  name: string;
+  location?: string;
+  specialties: string[];
+  overlap: string[];
+  sources: string[];
+  positioning?: string;
+  reason?: string;
+  status: "operational" | "unverified" | "closed" | "relocated" | "rebranded";
+  stale: boolean;
+  origin: "discovered" | "manual" | "legacy";
+  discoveredAt: string;
+  verifiedAt?: string;
+  sampleAt?: string;
+  availability: "no-sample" | "no-common-coverage" | "comparable";
+  collection?: { platform: string; isSuccessful: boolean; relevancePending: boolean }[];
 }
 
 export interface Competitors {
   brands: ComparedBrand[];
-  competitors: { id: string; name: string }[];
+  competitors: TrackedHospital[];
   themes: { id: string; label: string }[];
   gaps: { sentiment: GapRow[]; complaints: ComplaintGap[]; highlights: string[] };
   hasEnoughData: boolean;
+  discovery?: { attemptedAt: string; verifiedAt?: string; status: "current" | "unavailable"; reason?: string; stale: boolean };
+  methodology: {
+    platforms: string[];
+    startAt: string | null;
+    endAt: string | null;
+    basis: "common-platforms" | "unavailable";
+    rules: { days: number; minLabelled: number; minComplaints: number; minCoverage: number };
+    primarySampleAt?: string;
+  };
 }
 
 export interface Analysis {
@@ -132,10 +178,33 @@ export interface Analysis {
   platforms: PlatformSummary[];
   recentPosts: Post[];
   insights: { sentiment: Sentiment; complaints: Complaints; trends: Trends; competitors: Competitors; topPosts: Post[] };
-  sources?: { platform: string; isSuccessful: boolean; added: number }[];
+  sources?: CollectionSource[];
+  openhandleMode?: OpenhandleMode;
+  storedReviews?: { platform: "instagram" | "twitter"; pending: number; rejected: number }[];
+  identity?: { name: string; market?: string; unitId?: string; verified: boolean; units: { id: string; name: string }[] };
+  relevance?: { legacyPending: boolean; legacyCounts?: { posts: number; comments: number; news: number }; hasCollection: boolean };
   isSentimentComplete?: boolean;
   isNewsComplete?: boolean;
   isCompetitorsComplete?: boolean;
+}
+
+export type OpenhandleMode = "test" | "live" | "unconfigured" | "unknown";
+export interface CollectionSource {
+  platform: string;
+  isSuccessful: boolean;
+  added: number;
+  fetched?: number;
+  verified?: number;
+  rejected?: number;
+  pendingReview?: number;
+  relevancePending?: boolean;
+  unavailableReason?: string;
+  providerMode?: OpenhandleMode;
+}
+
+export interface MentionReviewPage {
+  items: { id: string; text: string; url: string; postedAt: string; reason: string }[];
+  next?: string;
 }
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
@@ -179,6 +248,12 @@ const jsonPost = (body: unknown): RequestInit => ({
 
 export const fetchBrands = () => request<Brand[]>("/api/brands");
 
+export function fetchMentionReview(brandId: string, platform: "instagram" | "twitter", status: "pending" | "rejected", before?: string) {
+  const query = new URLSearchParams({ platform, status });
+  if (before) query.set("before", before);
+  return request<MentionReviewPage>(`/api/brands/${brandId}/mentions/review?${query}`);
+}
+
 export const fetchAnalysis = (brandId: string, signal?: AbortSignal) =>
   request<Analysis>(`/api/analyses/${brandId}`, { signal });
 
@@ -190,3 +265,9 @@ export const addCompetitor = (brandId: string, name: string, location: string) =
 
 export const removeCompetitor = (brandId: string, competitorId: string) =>
   request<Analysis>(`/api/analyses/${brandId}/competitors/${competitorId}`, { method: "DELETE" });
+
+export const refreshCompetitors = (brandId: string) =>
+  request<Analysis>(`/api/analyses/${brandId}/competitors/refresh`, { method: "POST" });
+
+export const collectCompetitor = (brandId: string, competitorId: string) =>
+  request<Analysis>(`/api/analyses/${brandId}/competitors/${competitorId}/collect`, { method: "POST" });

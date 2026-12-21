@@ -3,7 +3,7 @@ import { env } from "../config/env";
 import type { CollectedComment } from "./comment.collectors";
 import type { Platform } from "../models/SocialPost";
 import type { OpenhandleClient } from "./openhandle.client";
-import type { CollectedPost } from "./post.types";
+import { reportedMetrics, type CollectedPost } from "./post.types";
 
 const POST_LIMIT = 10;
 const COMMENT_LIMIT = 20;
@@ -16,10 +16,15 @@ const metricsSchema = z.object({
 });
 
 const postSchema = z.object({
-  id: z.coerce.string(),
+  id: z.union([z.string().trim().min(1), z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).transform(String)]),
   url: z.string().nullish(),
   code: z.string().nullish(),
   text: z.string().nullish(),
+  caption: z.string().nullish().catch(undefined), // Current API uses an object for caption metadata.
+  description: z.string().nullish(),
+  username: z.string().nullish(),
+  author: z.object({ username: z.string().nullish(), handle: z.string().nullish() }).optional().catch(undefined),
+  user: z.object({ username: z.string().nullish(), handle: z.string().nullish() }).optional().catch(undefined),
   metrics: metricsSchema.nullish(),
   createdAt: z.string().nullish(),
 });
@@ -48,17 +53,27 @@ export function toOpenhandlePosts(output: unknown, platform: Platform, fallbackU
   if (output === null) {
     return [];
   }
-  return envelope(postSchema).parse(output).data.slice(0, POST_LIMIT).map((post) => ({
+  const rows = envelope(z.unknown()).parse(output).data;
+  const posts = rows.flatMap((row) => {
+    const parsed = postSchema.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  });
+  if (rows.length && !posts.length) throw new Error("Openhandle returned no readable posts");
+  return posts.slice(0, POST_LIMIT).map((post) => ({
     platform,
     externalId: post.id,
-    url: post.url ?? fallbackUrl(post.id, post.code),
+    url: post.url?.trim() || fallbackUrl(post.id, post.code),
     title: "",
-    text: post.text ?? "",
+    text: post.text || post.caption || post.description || "",
+    providerAccounts: [post.username, post.author?.username, post.author?.handle, post.user?.username, post.user?.handle,
+      platform === "twitter" ? /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([^/]+)\/status\//i.exec(post.url ?? "")?.[1] : undefined,
+    ].filter((value): value is string => Boolean(value)),
     community: "",
     likes: post.metrics?.likes ?? 0,
     comments: post.metrics?.comments ?? post.metrics?.replies ?? 0,
     views: post.metrics?.views ?? 0,
-    postedAt: new Date(post.createdAt ?? 0),
+    reportedMetrics: reportedMetrics({ ...post.metrics, comments: post.metrics?.comments ?? post.metrics?.replies }),
+    postedAt: Number.isFinite(Date.parse(post.createdAt ?? "")) ? new Date(post.createdAt!) : new Date(0),
   }));
 }
 
@@ -82,7 +97,7 @@ export function toInstagramComments(output: unknown): CollectedComment[] {
 }
 
 /** One request per brand: recent posts under the brand's hashtag. */
-export async function searchInstagramPosts(client: OpenhandleClient, query: string): Promise<CollectedPost[]> {
+export async function searchInstagramPosts(client: OpenhandleClient, query: string, onFetched?: (count: number) => void): Promise<CollectedPost[]> {
   const hashtag = toHashtag(query);
   if (!hashtag) {
     return [];
@@ -91,7 +106,13 @@ export async function searchInstagramPosts(client: OpenhandleClient, query: stri
     freshness: env.OPENHANDLE_FRESHNESS,
     sort: "recent",
   });
+  onFetched?.(openhandlePageSize(output));
   return toInstagramPosts(output);
+}
+
+export function openhandlePageSize(output: unknown): number {
+  const page = envelope(z.unknown()).safeParse(output);
+  return page.success ? page.data.data.length : 0;
 }
 
 export async function fetchInstagramComments(client: OpenhandleClient, url: string): Promise<CollectedComment[]> {

@@ -4,6 +4,8 @@ import {
   getAnalysisById,
   postAnalysis,
   postCompetitor,
+  postCompetitorCollection,
+  postCompetitorDiscovery,
 } from "../controllers/analytics.controller";
 import { dailyRateLimit } from "../middleware/rate-limit";
 
@@ -25,6 +27,9 @@ analyticsRouter.post(
   dailyRateLimit("competitor", 10),
   postCompetitor
 );
+
+analyticsRouter.post("/:brandId/competitors/refresh", dailyRateLimit("competitor", 10), postCompetitorDiscovery);
+analyticsRouter.post("/:brandId/competitors/:competitorId/collect", dailyRateLimit("competitor", 10), postCompetitorCollection);
 
 analyticsRouter.delete(
   "/:brandId/competitors/:competitorId",

@@ -1,15 +1,15 @@
 import { ENGAGEMENT, engagementFor } from "./analysisData";
 import type { Post } from "./api";
-import { compactNumber, isWebLink, publicationDate, publicationTime } from "./format";
+import { compactNumber, feedbackExcerpt, isWebLink, publicationDate, publicationTime } from "./format";
 import { PlatformLabel } from "./PlatformLabel";
 import { platformId } from "./platform";
 
 function PostItem({ post }: { post: Post }) {
   const hasDate = publicationTime(post.postedAt) !== undefined;
-  const text = post.text.trim();
+  const text = feedbackExcerpt(post.text.trim());
   const firstLine = text.split("\n")[0];
   const previewTitle = firstLine.length > 100 ? `${firstLine.slice(0, 99)}…` : firstLine;
-  const title = post.title.trim() || previewTitle || "Untitled discussion";
+  const title = feedbackExcerpt(post.title.trim()) || previewTitle || "Untitled discussion";
   const engagement = engagementFor(post);
 
   return (
@@ -18,17 +18,18 @@ function PostItem({ post }: { post: Post }) {
         <div>
           <div className="post-meta muted">
             <PlatformLabel platform={post.platform} badge />
+            {post.hospitalUnit && <span>{post.hospitalUnit}</span>}
             {post.sentiment && <span className="tag" data-sentiment={post.sentiment}>{post.sentiment}</span>}
             {post.community && <span>{platformId(post.platform) === "reddit" ? "r/" : ""}{post.community}</span>}
             {hasDate ? <time dateTime={post.postedAt}>{publicationDate(post.postedAt)}</time> : <span>Date unknown</span>}
           </div>
-          <h4>
+          <h3>
             {isWebLink(post.url) ? (
               <a href={post.url} target="_blank" rel="noreferrer">
                 {title} <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span>
               </a>
             ) : title}
-          </h4>
+          </h3>
           {text && text !== title && <p className="excerpt">{text}</p>}
         </div>
         {ENGAGEMENT.some(({ key }) => engagement[key] !== undefined) && (

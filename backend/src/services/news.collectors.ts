@@ -11,6 +11,7 @@ const outputSchema = z.object({
       title: z.string(),
       url: z.string(),
       publisher: z.string().nullish(),
+      site_name: z.string().nullish(),
       snippet: z.string().nullish(),
       date: z.string().nullish(),
     }),
@@ -38,19 +39,14 @@ export function toNewsItems(output: unknown): CollectedNews[] {
   return outputSchema.parse(output).results.map((result) => ({
     url: result.url,
     title: result.title,
-    publisher: result.publisher ?? "",
+    publisher: result.publisher ?? result.site_name ?? "",
     snippet: result.snippet ?? "",
     publishedAt: readDate(result.date),
   }));
 }
 
-/** Two searches: the plain name, and one worded to surface launches and announcements. */
+/** One provider query per qualified hospital name, with a fixed recent-news window. */
 export async function searchNews(client: MonidClient, query: string): Promise<CollectedNews[]> {
   const base = { domain_type: "news", recency_minutes: RECENCY_MINUTES, exclude_domains: SOCIAL_DOMAINS, purpose: PURPOSE };
-  const outputs = await Promise.all([
-    client.runFreeQuery("newsSearch", { ...base, query }),
-    client.runFreeQuery("newsSearch", { ...base, query: `${query} launch announces new` }),
-  ]);
-  const unique = new Map(outputs.flatMap(toNewsItems).map((item) => [item.url, item]));
-  return [...unique.values()];
+  return toNewsItems(await client.runFreeQuery("newsSearch", { ...base, query }));
 }

@@ -130,7 +130,7 @@ export function TimelineChart({ timeline, title = "Monthly mention volume", getS
     <section className="card timeline" aria-labelledby={headingId}>
       <div className="card-head">
         <div>
-          <h3 id={headingId}>{title}</h3>
+          <h2 id={headingId}>{title}</h2>
           <p className="muted">{period}</p>
         </div>
         {platforms.length > 0 && (
@@ -187,7 +187,7 @@ export function TimelineChart({ timeline, title = "Monthly mention volume", getS
       ) : (
         <div className="plot-empty">
           <span className="empty-icon"><Icon name="activity" /></span>
-          <p>{timeline ? "No dated mentions in this period" : "No entity analysed yet"}</p>
+          <p>{timeline ? "No dated mentions in this period" : "No timeline available"}</p>
           {!timeline && <span className="muted">Run an analysis to see when mentions were published.</span>}
         </div>
       )}

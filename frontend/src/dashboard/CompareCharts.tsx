@@ -1,92 +1,71 @@
 import { useState } from "react";
-import { ENGAGEMENT, type SourceStats } from "../analysisData";
-import type { ComparedBrand, Competitors } from "../api";
+import { ENGAGEMENT } from "../analysisData";
+import type { ComparedBrand } from "../api";
 import { compactNumber, formatShare } from "../format";
+import { PlatformLabel } from "../PlatformLabel";
 import { Donut } from "./Donut";
-import { SentimentBar, sumCounts } from "./SentimentBar";
+import { SentimentBar, SentimentKey, sumCounts } from "./SentimentBar";
 
 function brandColor(brand: ComparedBrand) {
-  if (brand.isClient) return "#81B5FF";
+  if (brand.isClient) return "var(--brand-blue)";
   const seed = [...brand.id].reduce((hash, part) => (hash * 31 + part.charCodeAt(0)) % 360, 0);
-  return `hsl(${(seed * 137) % 360} 66% 66%)`;
+  const hue = (seed * 137) % 285;
+  return `hsl(${hue < 195 ? hue : hue + 75} var(--peer-saturation) var(--peer-lightness))`;
 }
-export const brandSeries = (brand: ComparedBrand) => ({
-  name: brand.isClient ? `${brand.name} (you)` : brand.name,
-  color: brandColor(brand),
-});
 
-type Metrics = Map<string, SourceStats["engagement"]>;
-const reportedMetrics = (metrics: Metrics) => ENGAGEMENT.filter(({ key }) =>
-  [...metrics.values()].some((values) => values[key] !== undefined),
-);
+export const brandSeries = (brand: ComparedBrand) => ({
+  name: brand.isClient ? `${brand.name} (primary)` : brand.name, color: brandColor(brand),
+});
 
 export function BrandLabel({ brand }: { brand: ComparedBrand }) {
   return <span className="brand-label"><i className="swatch" style={{ background: brandColor(brand) }} aria-hidden="true" />
-    {brand.name}{brand.isClient && <small className="muted"> (you)</small>}</span>;
+    {brand.name}{brand.isClient && <small className="primary-label">Primary</small>}</span>;
 }
 
-const postTotal = (brands: ComparedBrand[]) => brands.reduce((sum, brand) => sum + brand.posts, 0);
+const postTotal = (brands: ComparedBrand[]) => brands.reduce((sum, brand) => sum + (brand.posts ?? 0), 0);
+const valueOrDash = (value: number | null | undefined) => value == null ? "—" : compactNumber.format(value);
+const percentOrDash = (value: number | null) => value == null ? "—" : `${value}%`;
 
 export function ShareOfVoice({ brands }: { brands: ComparedBrand[] }) {
   const total = postTotal(brands);
   return (
     <section className="card">
-      <h3>Share of collected mentions</h3>
-      <p className="muted">Within the comparison sample</p>
+      <h2>Share of monitored mentions</h2>
+      <p className="muted">Relevant posts in the shared-source sample</p>
       <div className="sentiment-summary">
         <Donut label="Mentions" total={total} segments={brands.map((brand) => ({
-          id: brand.id, value: brand.posts, color: brandColor(brand),
+          id: brand.id, value: brand.posts ?? undefined, color: brandColor(brand),
         }))} />
         <dl className="sentiment-legend">
           {brands.map((brand) => <div key={brand.id}><dt><BrandLabel brand={brand} /></dt>
-            <dd className="numeric" title={brand.posts.toLocaleString()}>{total ? formatShare.format(brand.posts / total) : "—"}</dd></div>)}
+            <dd className="numeric">{total && brand.posts !== null ? formatShare.format(brand.posts / total) : "—"}</dd></div>)}
         </dl>
       </div>
     </section>
   );
 }
 
-function ReachChart({ brands }: { brands: ComparedBrand[] }) {
-  const max = Math.max(1, ...brands.map((brand) => brand.reach));
+export function GroupedEngagement({ brands }: { brands: ComparedBrand[] }) {
+  const fields = ENGAGEMENT.filter(({ key }) => brands.some((brand) => brand.engagement[key] !== undefined));
   return (
     <section className="card">
-      <h3>Views and interactions</h3>
-      <p className="muted">Combined views, likes and comments reported for each brand</p>
-      <ul className="ranked compare-bars">
-        {brands.map((brand) => (
-          <li key={brand.id}>
-            <BrandLabel brand={brand} />
-            <span className="track" aria-hidden="true"><span className="fill"
-              style={{ background: brandColor(brand), width: `${Math.max(0, brand.reach / max) * 100}%` }} /></span>
-            <span className="numeric count" title={brand.reach.toLocaleString()}>{compactNumber.format(brand.reach)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-export function GroupedEngagement({ brands, metrics }: { brands: ComparedBrand[]; metrics: Metrics }) {
-  const fields = reportedMetrics(metrics);
-  if (!fields.length) return <ReachChart brands={brands} />;
-  return (
-    <section className="card">
-      <h3>Engagement by brand</h3>
-      <p className="muted">Bars share a scale within each metric</p>
+      <h2>Reported engagement</h2>
+      <p className="muted">Each metric uses its own scale. Views are platform-reported counts.</p>
+      {!fields.length && <p className="panel-empty">No engagement values were reported.</p>}
       {fields.map(({ key, label }) => {
-        const max = Math.max(1, ...brands.map(({ id }) => metrics.get(id)?.[key] ?? 0));
+        const max = Math.max(1, ...brands.map((brand) => brand.engagement[key] ?? 0));
         return (
           <div className="metric-group" key={key}>
-            <h4>{label}</h4>
+            <h3>{label}</h3>
             <ul className="ranked">
               {brands.map((brand) => {
-                const value = metrics.get(brand.id)?.[key];
+                const value = brand.engagement[key];
                 return (
                   <li key={brand.id}><BrandLabel brand={brand} />
                     <span className="track" aria-hidden="true">{value !== undefined && (
-                      <span className="fill" style={{ background: brandColor(brand), width: `${Math.max(0, value / max) * 100}%` }} />
+                      <span className="fill" style={{ background: brandColor(brand), width: `${(value / max) * 100}%` }} />
                     )}</span>
-                    <span className="numeric count" title={value?.toLocaleString()}>{value === undefined ? "—" : compactNumber.format(value)}</span>
+                    <span className="numeric count" title={value?.toLocaleString()}>{valueOrDash(value)}</span>
                   </li>
                 );
               })}
@@ -94,6 +73,23 @@ export function GroupedEngagement({ brands, metrics }: { brands: ComparedBrand[]
           </div>
         );
       })}
+      <details className="peer-platform-totals">
+        <summary>View mentions and engagement by platform</summary>
+        <div className="scroll" tabIndex={0} role="region" aria-label="Comparison totals by platform">
+          <table>
+            <thead><tr><th scope="col">Organisation and source</th><th scope="col">Mentions</th>
+              {ENGAGEMENT.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}
+            </tr></thead>
+            <tbody>{brands.flatMap((brand) => brand.platforms.map((row) => (
+              <tr key={`${brand.id}-${row.platform}`}>
+                <th scope="row"><span className="peer-source-label"><BrandLabel brand={brand} /><PlatformLabel platform={row.platform} /></span></th>
+                <td>{valueOrDash(row.posts)}</td>
+                {ENGAGEMENT.map(({ key }) => <td key={key}>{valueOrDash(row[key])}</td>)}
+              </tr>
+            )))}</tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }
@@ -101,33 +97,39 @@ export function GroupedEngagement({ brands, metrics }: { brands: ComparedBrand[]
 export function SentimentCompare({ brands }: { brands: ComparedBrand[] }) {
   return (
     <section className="card">
-      <h3>Sentiment by brand</h3>
-      <p className="muted sentiment-key"><span><i className="swatch positive" />Positive</span>
-        <span><i className="swatch neutral" />Neutral</span><span><i className="swatch negative" />Negative</span></p>
-      <ul className="splatforms">
-        {brands.map((brand) => (
-          <li key={brand.id}>
-            <BrandLabel brand={brand} />
-            {sumCounts(brand.sentiment) ? <SentimentBar counts={brand.sentiment} /> : <span className="muted">No classified items</span>}
-            <span className="numeric count" title="Posts and comments classified">{brand.labelled.toLocaleString()}</span>
-          </li>
-        ))}
-      </ul>
+      <h2>Public sentiment by organisation and platform</h2>
+      <SentimentKey />
+      {brands.map((brand) => (
+        <div className="peer-sentiment" key={brand.id}>
+          <h3><BrandLabel brand={brand} /></h3>
+          <p className="muted">{brand.labelled} of {brand.eligibleItems} relevant items classified
+            {!brand.sentimentSufficient && " · Insufficient evidence for a gap finding"}</p>
+          <ul className="splatforms">
+            {brand.platforms.map(({ platform }) => {
+              const counts = brand.sentimentByPlatform.find((entry) => entry.platform === platform);
+              return (
+                <li key={platform}><PlatformLabel platform={platform} />
+                  {counts && sumCounts(counts) > 0 ? <SentimentBar counts={counts} /> : <span className="muted">No classified items</span>}
+                  <span className="count numeric">{counts ? sumCounts(counts) : "—"}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }
 
 const SORTS = [
-  { key: "posts", label: "Mentions" }, { key: "reach", label: "Views + interactions" },
-  { key: "positiveShare", label: "Positive" }, { key: "negativeShare", label: "Negative" },
+  { key: "posts", label: "Mentions" }, { key: "positiveShare", label: "Positive" },
+  { key: "neutralShare", label: "Neutral" }, { key: "negativeShare", label: "Negative" },
 ] as const;
-
 type Metric = (typeof SORTS)[number]["key"];
 
-export function ComparisonTable({ brands, themes, metrics }: Pick<Competitors, "brands" | "themes"> & { metrics: Metrics }) {
+export function ComparisonTable({ brands }: { brands: ComparedBrand[] }) {
   const [sort, setSort] = useState<{ metric: Metric; descending: boolean }>({ metric: "posts", descending: true });
   const total = postTotal(brands);
-  const fields = reportedMetrics(metrics);
   const rows = [...brands].sort((a, b) => {
     const left = a[sort.metric];
     const right = b[sort.metric];
@@ -136,37 +138,37 @@ export function ComparisonTable({ brands, themes, metrics }: Pick<Competitors, "
   });
   return (
     <section className="card">
-      <h3>Competitor comparison</h3>
-      <p className="muted">Social mentions and engagement within the collected sample</p>
+      <h2>Competitor comparison</h2>
+      <p className="muted">Descriptive figures for public posts and comments sampled on shared sources. An em dash indicates an unavailable value.</p>
       <div className="scroll" role="region" aria-label="Competitor comparison totals" tabIndex={0}>
         <table className="comparison-table">
           <thead>
-            <tr><th scope="col">Brand</th>{SORTS.map(({ key, label }) => (
+            <tr><th scope="col">Organisation</th>{SORTS.map(({ key, label }) => (
               <th scope="col" key={key} aria-sort={key === sort.metric ? sort.descending ? "descending" : "ascending" : undefined}>
                 <button type="button" onClick={() => setSort({ metric: key, descending: sort.metric !== key || !sort.descending })}>
                   {label}<span aria-hidden="true">{key === sort.metric ? sort.descending ? " ↓" : " ↑" : ""}</span>
                 </button>
               </th>
-            ))}{fields.map(({ key, label }) => <th scope="col" key={key}>{label}</th>)}
-              <th scope="col">Mention share</th><th scope="col">Top complaint</th></tr>
+            ))}
+              <th scope="col">Classified</th><th scope="col">Coverage</th>
+              {ENGAGEMENT.map(({ key, label }) => <th scope="col" key={key}>{label}</th>)}
+              <th scope="col">Mention share</th>
+            </tr>
           </thead>
           <tbody>
-            {rows.map((brand) => {
-              const leading = Object.entries(brand.complaints).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])[0];
-              return (
-                <tr key={brand.id}><th scope="row"><BrandLabel brand={brand} /></th>
-                  <td>{compactNumber.format(brand.posts)}</td><td>{compactNumber.format(brand.reach)}</td>
-                  <td>{brand.positiveShare === null ? "—" : `${brand.positiveShare}%`}</td>
-                  <td>{brand.negativeShare === null ? "—" : `${brand.negativeShare}%`}</td>
-                  {fields.map(({ key }) => {
-                    const value = metrics.get(brand.id)?.[key];
-                    return <td key={key} title={value?.toLocaleString()}>{value === undefined ? "—" : compactNumber.format(value)}</td>;
-                  })}
-                  <td>{total ? formatShare.format(brand.posts / total) : "—"}</td>
-                  <td>{leading ? `${themes.find((theme) => theme.id === leading[0])?.label ?? leading[0]} · ${leading[1]}` : "—"}</td>
-                </tr>
-              );
-            })}
+            {rows.map((brand) => (
+              <tr key={brand.id} data-primary={brand.isClient}>
+                <th scope="row"><BrandLabel brand={brand} /></th>
+                <td>{valueOrDash(brand.posts)}</td>
+                <td>{percentOrDash(brand.positiveShare)}</td>
+                <td>{percentOrDash(brand.neutralShare)}</td>
+                <td>{percentOrDash(brand.negativeShare)}</td>
+                <td>{brand.labelled.toLocaleString()} / {brand.eligibleItems.toLocaleString()}</td>
+                <td>{brand.coverage === null ? "—" : formatShare.format(brand.coverage)}{!brand.sentimentSufficient && <small className="muted table-note">Insufficient</small>}</td>
+                {ENGAGEMENT.map(({ key }) => <td key={key}>{valueOrDash(brand.engagement[key])}</td>)}
+                <td>{total && brand.posts !== null ? formatShare.format(brand.posts / total) : "—"}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

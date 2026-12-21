@@ -7,13 +7,14 @@ interface Props {
   note: string;
   items?: Ranked[];
   prefix?: string;
+  emptyText?: string;
 }
 
-export function RankedBars({ title, note, items, prefix = "" }: Props) {
+export function RankedBars({ title, note, items, prefix = "", emptyText = "Insufficient mentions to rank." }: Props) {
   const max = Math.max(1, ...(items ?? []).map((item) => item.count));
   return (
     <section className="card">
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       <p className="muted">{note}</p>
       {items?.length ? (
         <ul className="ranked" style={prefix === "r/" ? platformStyle("reddit") : undefined}>
@@ -26,7 +27,7 @@ export function RankedBars({ title, note, items, prefix = "" }: Props) {
           ))}
         </ul>
       ) : (
-        <p className="panel-empty">{items ? "Insufficient mentions to rank." : "No rankings yet."}</p>
+        <p className="panel-empty">{emptyText}</p>
       )}
     </section>
   );

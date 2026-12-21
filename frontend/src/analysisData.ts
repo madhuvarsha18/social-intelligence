@@ -27,12 +27,13 @@ function availableNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-export function engagementFor(record: Pick<Post, "platform"> & Partial<Engagement>): Engagement {
+export function engagementFor(record: Pick<Post, "platform" | "reportedMetrics"> & Partial<Engagement>): Engagement {
+  const value = (key: Metric) => record.reportedMetrics && !record.reportedMetrics.includes(key) ? undefined : availableNumber(record[key]);
   return {
-    comments: availableNumber(record.comments),
-    likes: availableNumber(record.likes),
+    comments: value("comments"),
+    likes: value("likes"),
     // Older Reddit records store a zero in the required views field.
-    views: platformInfo(record.platform).views === "unavailable" ? undefined : availableNumber(record.views),
+    views: platformInfo(record.platform).views === "unavailable" ? undefined : value("views"),
   };
 }
 
@@ -58,14 +59,16 @@ export function dashboardData(analysis: Analysis) {
       engagement: engagementFor(summary),
     });
   }
-  analysis.sources?.forEach(({ platform }) => addSource(platform));
+  analysis.sources?.forEach(({ platform, isSuccessful, relevancePending }) => {
+    const id = platformId(platform);
+    // The backend's complete platform aggregation omits platforms with no stored posts.
+    if (!sources.has(id)) sources.set(id, { platform: id, posts: isSuccessful && !relevancePending ? 0 : undefined, engagement: {} });
+  });
   analysis.recentPosts.forEach(({ platform }) => addSource(platform));
   analysis.insights.topPosts.forEach(({ platform }) => addSource(platform));
 
   const { months, ...dateCounts } = analysis.insights.trends.timeline;
-  const observed = new Set(months.flatMap(({ month: _month, ...counts }) =>
-    Object.entries(counts).flatMap(([name, count]) => count > 0 ? [platformId(name)] : []),
-  ));
+  const verifiedPlatforms = new Set(analysis.platforms.filter(({ posts }) => posts > 0).map(({ platform }) => platformId(platform)));
   const chartPlatforms = new Set<string>();
   const chartMonths = months.map(({ month, ...platformCounts }) => {
     const counts = new Map<string, number>();
@@ -73,7 +76,7 @@ export function dashboardData(analysis: Analysis) {
       const count = availableNumber(value);
       if (count === undefined || count < 0) continue;
       const id = platformId(name);
-      if (!sources.has(id) && !observed.has(id)) continue;
+      if (!verifiedPlatforms.has(id)) continue;
       const platform = addSource(id);
       chartPlatforms.add(platform);
       counts.set(platform, count);
@@ -82,7 +85,8 @@ export function dashboardData(analysis: Analysis) {
   });
 
   const rows = [...sources.values()];
-  const emptySample = analysis.platforms.length === 0
+  const emptySample = analysis.platforms.length === 0 && (analysis.relevance?.hasCollection ?? true)
+    && (analysis.sources === undefined || analysis.sources.some(({ isSuccessful, relevancePending }) => isSuccessful && !relevancePending))
     && analysis.recentPosts.length === 0 && analysis.insights.topPosts.length === 0
     && dateCounts.olderCount === 0 && dateCounts.undatedCount === 0
     && chartMonths.every(({ counts }) => [...counts.values()].every((count) => count === 0));

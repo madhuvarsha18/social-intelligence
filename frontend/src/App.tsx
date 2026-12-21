@@ -1,297 +1,189 @@
-import { useState, type FormEvent } from "react";
-import {
-  addCompetitor,
-  fetchAnalysis,
-  fetchBrands,
-  removeCompetitor,
-  runAnalysis,
-} from "./api";
-import { Dashboard } from "./dashboard/Dashboard";
-import {
-  SectionNav,
-  sectionTitle,
-  type SectionId,
-} from "./dashboard/SectionNav";
+﻿import { useEffect, useRef, useState, type FormEvent } from "react";
+import { addCompetitor, collectCompetitor, fetchAnalysis, fetchBrands, refreshCompetitors, removeCompetitor, runAnalysis } from "./api";
+import { Dashboard, EmptyState } from "./dashboard/Dashboard";
+import { SectionNav, sectionTitle, type SectionId } from "./dashboard/SectionNav";
 import { Icon } from "./Icon";
-import { platformId } from "./platform";
-import { PlatformLabel } from "./PlatformLabel";
+import { CollectionReview } from "./dashboard/CollectionReview";
 import { SearchForm } from "./SearchForm";
 import { useAnalysis } from "./useAnalysis";
 
-function MarketDashboard() {
-  const {
-    brands,
-    brandsError,
-    analysis,
-    error,
-    isLoading,
-    load,
-  } = useAnalysis();
+const brandLogo = import.meta.env.BASE_URL + "mgm-healthcare.webp";
 
-  const [activeSection, setActiveSection] =
-    useState<SectionId>("overview");
+function WorkspaceBrand() {
+  return (
+    <div className="workspace-brand">
+      <img src={brandLogo} alt="" width="174" height="102" />
+      <div>
+        <strong>MGM Healthcare<br /> Intelligence</strong>
+        <span>Reputation &amp; Market Intelligence</span>
+      </div>
+    </div>
+  );
+}
 
-  const view =
-    activeSection === "saved-searches"
-      ? "overview"
-      : activeSection;
-
+function IntelligenceWorkspace({ onSignOut }: { onSignOut?: () => void }) {
+  const { brands, brandsError, analysis, error, isLoading, load } = useAnalysis();
+  const [activeSection, setActiveSection] = useState<SectionId>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const sectionRequested = useRef(false);
   const brand = analysis?.brand;
-  const sources = analysis?.sources;
+
+  useEffect(() => {
+    if (!sectionRequested.current) return;
+    sectionRequested.current = false;
+    heading.current?.focus();
+  }, [activeSection]);
 
   function openSection(section: SectionId) {
-    setActiveSection(section);
-
-    const target = document.getElementById(
-      section === "saved-searches"
-        ? section
-        : "workspace"
-    );
-
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "start" });
+    setMenuOpen(false);
+    if (section === activeSection) {
+      heading.current?.focus();
+    } else {
+      sectionRequested.current = true;
+      setActiveSection(section);
+    }
   }
 
   return (
-    <div className="terminal-layout">
-      <a
-        className="skip-link"
-        href="#workspace"
-        onClick={(event) => {
-          event.preventDefault();
-          openSection("overview");
-        }}
-      >
-        Skip to workspace
-      </a>
+    <div className="app-layout">
+      <a className="skip-link" href="#workspace" onClick={(event) => {
+        event.preventDefault();
+        heading.current?.focus();
+      }}>Skip to workspace</a>
 
-      <aside className="sidebar">
+      <aside className="sidebar" onKeyDown={(event) => {
+        if (event.key === "Escape" && menuOpen) {
+          setMenuOpen(false);
+          menuButton.current?.focus();
+        }
+      }}>
         <div className="sidebar-inner">
-          <header className="brand">
-            <span className="brand-mark">
-              <Icon name="activity" />
-            </span>
-
-            <h1>
-              Market Intelligence <span>Terminal</span>
-            </h1>
+          <header className="sidebar-brand">
+            <WorkspaceBrand />
+            <button ref={menuButton} className="menu-button secondary" type="button"
+              aria-expanded={menuOpen} aria-controls="sidebar-content"
+              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+              onClick={() => setMenuOpen(!menuOpen)}>
+              <Icon name={menuOpen ? "close" : "menu"} />
+            </button>
           </header>
-
-          <SectionNav
-            active={activeSection}
-            onNavigate={openSection}
-          />
-
-          <section
-            id="saved-searches"
-            className="saved-section"
-            tabIndex={-1}
-            aria-labelledby="saved-heading"
-          >
-            <div className="sidebar-heading">
-              <h2 id="saved-heading">Saved searches</h2>
-
-              {brands && brands.length > 0 && (
-                <span className="numeric muted">
-                  {brands.length}
-                </span>
+          <div id="sidebar-content" className="sidebar-content" data-open={menuOpen}>
+            <SectionNav active={activeSection} onNavigate={openSection} />
+            <footer className="sidebar-footer">
+              <span className="sidebar-note">Independent pitch prototype</span>
+              {onSignOut && (
+                <button className="sign-out" type="button" onClick={onSignOut}>
+                  <Icon name="logout" /> Sign out
+                </button>
               )}
-            </div>
+            </footer>
+          </div>
+        </div>
+      </aside>
 
-            {brandsError && (
-              <p className="sidebar-message" role="alert">
-                {brandsError}
-              </p>
-            )}
+      <main id="workspace" className="workspace">
+        <header className="workspace-heading">
+          <h1 ref={heading} tabIndex={-1}>{sectionTitle(activeSection)}</h1>
+          {activeSection === "overview" ? (
+            <p>Monitor public coverage, feedback and engagement for healthcare organisations.</p>
+          ) : activeSection === "saved-searches" ? (
+            <p>Open a previous analysis without starting a new collection.</p>
+          ) : (
+            <p>{brand?.name ?? "Choose an organisation to view its intelligence."}</p>
+          )}
+        </header>
 
-            {brands === null && !brandsError && (
-              <p className="sidebar-message" role="status">
-                Loading saved searches…
-              </p>
-            )}
+        <div className="search-panel" hidden={activeSection === "saved-searches"}>
+          <SearchForm isLoading={isLoading} onSearch={(name, location) => {
+            openSection("overview");
+            void load(() => runAnalysis(name, location));
+          }} />
+        </div>
 
+        {activeSection === "saved-searches" ? (
+          <section id="saved-searches" className="card saved-panel" aria-label="Saved analyses">
+            {brandsError && <p className="notice notice-error" role="alert">{brandsError}</p>}
+            {brands === null && !brandsError && <p className="notice" role="status">Loading saved searches…</p>}
             {brands?.length === 0 && !brandsError && (
-              <p className="sidebar-message">
-                Your analysed entities will appear here.
-              </p>
+              <EmptyState icon="bookmark" title="No saved searches" description="Completed analyses will appear here." />
             )}
-
-            {brands && brands.length > 0 && (
+            {!!brands?.length && (
               <ul className="saved-searches">
-                {brands.map((brand) => (
-                  <li key={brand._id}>
-                    <button
-                      type="button"
-                      aria-current={
-                        brand._id === analysis?.brand._id
-                          ? "true"
-                          : undefined
-                      }
-                      disabled={isLoading}
-                      onClick={() => {
+                {brands.map((saved) => (
+                  <li key={saved._id}>
+                    <button type="button" aria-current={saved._id === brand?._id ? "true" : undefined}
+                      disabled={isLoading} onClick={() => {
                         openSection("overview");
-                        void load(() =>
-                          fetchAnalysis(brand._id)
-                        );
-                      }}
-                    >
-                      {brand.name}
+                        void load(() => fetchAnalysis(saved._id));
+                      }}>
+                      <span className="row-icon"><Icon name="bookmark" /></span>
+                      <span><strong>{saved.name}</strong><span className="muted">{saved.searchQuery}</span></span>
+                      <Icon name="chevron" />
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </section>
-        </div>
-      </aside>
-
-      <main
-        id="workspace"
-        className="workspace"
-        tabIndex={-1}
-      >
-        <header className="workspace-heading">
-          <div>
-            {brand && view === "overview" && (
-              <p className="eyebrow workspace-label">
-                Market overview
-              </p>
+        ) : (
+          <>
+            {brand && (
+              <div className="workspace-meta">
+                <div className="entity-context">
+                  <strong>{brand.name}</strong>
+                  {analysis?.identity?.verified && (
+                    <span className="muted">{analysis.identity.units.find(({ id }) => id === analysis.identity?.unitId)?.name ?? analysis.identity.market}</span>
+                  )}
+                  <span className="muted">Search query · {brand.searchQuery}</span>
+                </div>
+              </div>
             )}
-
-            <h2>
-              {view === "overview"
-                ? brand?.name ?? "Market overview"
-                : sectionTitle(view)}
-            </h2>
-
-            <p className="workspace-description">
-              {view !== "overview" && brand
-                ? brand.name
-                : "Explore social coverage for any entity."}
-            </p>
-          </div>
-
-          <SearchForm
-            isLoading={isLoading}
-            onSearch={(name, location) => {
-              setActiveSection("overview");
-
-              void load(() =>
-                runAnalysis(name, location)
-              );
-            }}
-          />
-        </header>
-
-        {brand && (
-          <div className="workspace-meta">
-            <p className="query">
-              <span className="muted">Search query</span>{" "}
-              {brand.searchQuery}
-            </p>
-
-            {sources && (
-              <ul
-                className="collection-status"
-                aria-label="Last collection"
-              >
-                {sources.map(
-                  ({ platform, isSuccessful }) => (
-                    <li
-                      data-status={
-                        isSuccessful
-                          ? "complete"
-                          : "failed"
-                      }
-                      key={platformId(platform)}
-                    >
-                      <PlatformLabel platform={platform} />
-
-                      <span>
-                        {isSuccessful
-                          ? "collected"
-                          : "unavailable"}
-                      </span>
-                    </li>
-                  )
-                )}
-              </ul>
+            {analysis && (activeSection === "overview" || activeSection === "discussions") && (
+              <CollectionReview key={analysis.brand._id} analysis={analysis} />
             )}
-          </div>
+            <Dashboard view={activeSection} analysis={analysis} error={error} isLoading={isLoading}
+              onNavigate={openSection}
+              onAddCompetitor={(name, location) => {
+                if (brand) return load(() => addCompetitor(brand._id, name, location));
+              }}
+              onRemoveCompetitor={(competitorId) => {
+                if (brand) return load(() => removeCompetitor(brand._id, competitorId));
+              }}
+              onRefreshCompetitors={() => {
+                if (brand) return load(() => refreshCompetitors(brand._id));
+              }}
+              onCollectCompetitor={(competitorId) => {
+                if (brand) return load(() => collectCompetitor(brand._id, competitorId));
+              }} />
+          </>
         )}
-
-        <Dashboard
-          view={view}
-          analysis={analysis}
-          error={error}
-          isLoading={isLoading}
-          onAddCompetitor={(name, location) => {
-            if (brand) {
-              return load(() =>
-                addCompetitor(
-                  brand._id,
-                  name,
-                  location
-                )
-              );
-            }
-          }}
-          onRemoveCompetitor={(competitorId) => {
-            if (brand) {
-              return load(() =>
-                removeCompetitor(
-                  brand._id,
-                  competitorId
-                )
-              );
-            }
-          }}
-        />
       </main>
     </div>
   );
 }
 
-// Dashboard authentication
 export function App() {
-  const [authenticated, setAuthenticated] =
-    useState(false);
-
-  const [password, setPassword] = useState(
-    () =>
-      sessionStorage.getItem("dashboard_password") ?? ""
-  );
-
+  const [authenticated, setAuthenticated] = useState(false);
+  const [password, setPassword] = useState(() => sessionStorage.getItem("dashboard_password") ?? "");
   const [loginError, setLoginError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
 
   async function handleLogin(event: FormEvent) {
     event.preventDefault();
-
     if (isVerifying || !password) return;
 
     setLoginError("");
     setIsVerifying(true);
-
-    sessionStorage.setItem(
-      "dashboard_password",
-      password
-    );
-
+    sessionStorage.setItem("dashboard_password", password);
     try {
-      // Verify password against the backend
       await fetchBrands();
-
       setAuthenticated(true);
       setPassword("");
     } catch (error) {
       sessionStorage.removeItem("dashboard_password");
-
-      setLoginError(
-        error instanceof Error
-          ? error.message
-          : "Unable to authenticate."
-      );
+      setLoginError(error instanceof Error ? error.message : "Unable to authenticate.");
     } finally {
       setIsVerifying(false);
     }
@@ -299,171 +191,36 @@ export function App() {
 
   function handleLogout() {
     sessionStorage.removeItem("dashboard_password");
-
     setAuthenticated(false);
     setPassword("");
     setLoginError("");
   }
 
-  // Keep local development password-free
   if (authenticated || import.meta.env.DEV) {
-    return (
-      <>
-        <MarketDashboard />
-
-        {!import.meta.env.DEV && (
-          <button
-            type="button"
-            onClick={handleLogout}
-            style={{
-              position: "fixed",
-              bottom: "20px",
-              right: "20px",
-              zIndex: 1000,
-              background: "#141e2e",
-              color: "#e7edf5",
-              border: "1px solid #26364d",
-              borderRadius: "6px",
-              padding: "10px 18px",
-              cursor: "pointer",
-            }}
-          >
-            Sign out
-          </button>
-        )}
-      </>
-    );
+    return <IntelligenceWorkspace onSignOut={import.meta.env.DEV ? undefined : handleLogout} />;
   }
 
-  // Password entry screen
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: "#080d17",
-        color: "#e7edf5",
-        padding: "24px",
-        boxSizing: "border-box",
-      }}
-    >
-      <form
-        onSubmit={handleLogin}
-        style={{
-          width: "100%",
-          maxWidth: "400px",
-          boxSizing: "border-box",
-          background: "#101827",
-          border: "1px solid #202c3d",
-          borderRadius: "14px",
-          padding: "36px",
-        }}
-      >
-        <div
-          style={{
-            color: "#60a5fa",
-            fontSize: "12px",
-            letterSpacing: "2px",
-            marginBottom: "16px",
-          }}
-        >
-          RESTRICTED WORKSPACE
+    <main className="auth-layout">
+      <section className="auth-card" aria-labelledby="auth-heading">
+        <header className="auth-brand"><WorkspaceBrand /></header>
+        <div className="auth-content">
+          <span className="row-icon"><Icon name="lock" /></span>
+          <h1 id="auth-heading">Sign in</h1>
+          <p>Enter your team access password to open the intelligence workspace.</p>
+          <form onSubmit={handleLogin} aria-busy={isVerifying}>
+            <label htmlFor="dashboard-password">Access password</label>
+            <input id="dashboard-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password" disabled={isVerifying} required
+              aria-invalid={loginError ? true : undefined} aria-describedby={loginError ? "login-error" : undefined} />
+            {loginError && <p id="login-error" className="notice notice-error" role="alert">{loginError}</p>}
+            <button className="primary" type="submit" disabled={isVerifying || !password}>
+              {isVerifying ? "Verifying…" : "Sign in"} <Icon name="chevron" />
+            </button>
+          </form>
         </div>
-
-        <h1
-          style={{
-            fontSize: "27px",
-            lineHeight: 1.3,
-            marginBottom: "12px",
-          }}
-        >
-          Market Intelligence Terminal
-        </h1>
-
-        <p
-          style={{
-            color: "#8996aa",
-            fontSize: "14px",
-            marginBottom: "28px",
-          }}
-        >
-          Enter your team access password to continue.
-        </p>
-
-        <label htmlFor="dashboard-password">
-          Access password
-        </label>
-
-        <input
-          id="dashboard-password"
-          type="password"
-          value={password}
-          onChange={(event) =>
-            setPassword(event.target.value)
-          }
-          placeholder="Enter password"
-          autoComplete="current-password"
-          disabled={isVerifying}
-          required
-          style={{
-            width: "100%",
-            boxSizing: "border-box",
-            marginTop: "8px",
-            marginBottom: "16px",
-            padding: "13px",
-            background: "#080d17",
-            color: "#e7edf5",
-            border: "1px solid #26364d",
-            borderRadius: "7px",
-          }}
-        />
-
-        {loginError && (
-          <p
-            role="alert"
-            style={{
-              color: "#f87171",
-              fontSize: "13px",
-              marginBottom: "16px",
-            }}
-          >
-            {loginError}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={isVerifying || !password}
-          style={{
-            width: "100%",
-            padding: "13px",
-            background: "#2563eb",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "7px",
-            fontWeight: 600,
-            cursor: isVerifying ? "wait" : "pointer",
-            opacity:
-              isVerifying || !password ? 0.6 : 1,
-          }}
-        >
-          {isVerifying
-            ? "Verifying..."
-            : "Access terminal"}
-        </button>
-
-        <p
-          style={{
-            textAlign: "center",
-            color: "#64748b",
-            fontSize: "11px",
-            marginTop: "24px",
-          }}
-        >
-          Authorised personnel only
-        </p>
-      </form>
-    </div>
+        <footer>Independent pitch prototype</footer>
+      </section>
+    </main>
   );
 }

@@ -1,17 +1,17 @@
 import type { ComparedBrand, Competitors } from "../api";
 import { BrandLabel } from "./CompareCharts";
 
-const MIN_COMPLAINTS = 3; // same rule as the gap analysis: fewer complaints give misleading shares
-
-const shareOf = (brand: ComparedBrand, themeId: string) =>
-  brand.complaintTotal < MIN_COMPLAINTS ? null : Math.round(((brand.complaints[themeId] ?? 0) / brand.complaintTotal) * 100);
-
-export function ComplaintHeatmap({ brands, themes }: { brands: ComparedBrand[]; themes: Competitors["themes"] }) {
+export function ComplaintHeatmap({ brands, themes, minComplaints, minCoverage }: {
+  brands: ComparedBrand[];
+  themes: Competitors["themes"];
+  minComplaints: number;
+  minCoverage: number;
+}) {
   const reportedThemes = themes.filter(({ id }) => brands.some((brand) => (brand.complaints[id] ?? 0) > 0));
   return (
     <section className="card">
-      <h3>Complaint themes by brand</h3>
-      <p className="muted">Share of each brand’s complaints by theme. A stronger colour means a higher share. Each brand needs at least three complaints.</p>
+      <h2>Complaint themes by organisation</h2>
+      <p className="muted">Darker cells indicate a higher share of complaints. Comparable shares require at least {minComplaints} complaints per organisation.</p>
       {reportedThemes.length === 0 ? (
         <p className="panel-empty">No comparable complaint themes available.</p>
       ) : (
@@ -30,7 +30,9 @@ export function ComplaintHeatmap({ brands, themes }: { brands: ComparedBrand[]; 
                 <tr key={theme.id}>
                   <th scope="row">{theme.label}</th>
                   {brands.map((brand) => {
-                    const share = shareOf(brand, theme.id);
+                    const share = brand.complaintTotal < minComplaints || !brand.sentimentSufficient
+                      || !brand.sentiment.negative || brand.complaintTotal / brand.sentiment.negative < minCoverage ? null
+                      : Math.round(((brand.complaints[theme.id] ?? 0) / brand.complaintTotal) * 100);
                     return (
                       <td key={brand.id} className="cell" style={{ ["--level" as string]: `${share ?? 0}%` }}>
                         {share === null ? <span className="muted" title="Too few complaints to compare">too few</span> : `${share}%`}

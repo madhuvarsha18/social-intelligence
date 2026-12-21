@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { MonidClient } from "./monid.client";
-import type { CollectedPost } from "./post.types";
+import { reportedMetrics, type CollectedPost } from "./post.types";
 
 const redditPostSchema = z.object({
   id: z.string(),
@@ -10,7 +10,7 @@ const redditPostSchema = z.object({
   subreddit: z.string().nullish(),
   likes: z.number().nullish(),
   comments: z.number().nullish(),
-  postedAt: z.coerce.date(),
+  postedAt: z.coerce.date().catch(new Date(0)),
 });
 
 const redditOutputSchema = z.object({ posts: z.array(redditPostSchema) });
@@ -29,6 +29,7 @@ export function toCollectedPosts(output: unknown): CollectedPost[] {
     likes: post.likes ?? 0,
     comments: post.comments ?? 0,
     views: 0,
+    reportedMetrics: reportedMetrics(post),
     postedAt: post.postedAt,
   }));
 }

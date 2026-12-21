@@ -7,24 +7,26 @@ interface Props {
 }
 
 export function SearchForm({ isLoading, onSearch }: Props) {
-  const [name, setName] = useState("");
-  const [location, setLocation] = useState("");
+  const [name, setName] = useState("MGM Healthcare");
+  const [location, setLocation] = useState("Chennai");
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (isLoading || name.trim().length < 2) return;
     onSearch(name.trim(), location.trim());
   }
 
   return (
-    <form className="search" role="search" aria-label="Analyse an entity" onSubmit={handleSubmit}>
+    <form className="search" role="search" aria-label="Analyse a healthcare organisation" onSubmit={handleSubmit}>
       <label>
-        <span className="eyebrow">Entity</span>
+        <span className="field-label">Hospital or healthcare organisation</span>
         <span className="search-field">
           <Icon name="search" />
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Brand or entity name"
+            placeholder="Enter an organisation name"
+            disabled={isLoading}
             minLength={2}
             maxLength={100}
             required
@@ -32,14 +34,14 @@ export function SearchForm({ isLoading, onSearch }: Props) {
         </span>
       </label>
       <label>
-        <span className="eyebrow">Location <span className="optional">(optional)</span></span>
+        <span className="field-label">Location <span className="optional">(optional)</span></span>
         <span className="search-field">
           <Icon name="location" />
-          <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="City or region" maxLength={80} />
+          <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="City or region" maxLength={80} disabled={isLoading} />
         </span>
       </label>
       <button className="primary" type="submit" disabled={isLoading || name.trim().length < 2}>
-        {isLoading ? "Working…" : "Analyse"}
+        <Icon name="search" /> {isLoading ? "Analysing…" : "Run analysis"}
       </button>
     </form>
   );

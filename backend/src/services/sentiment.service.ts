@@ -9,13 +9,13 @@ import { llmClient } from "./llm.instance";
 import { SENTIMENT_PROMPT } from "./llm.prompts";
 import { pickExamples, summariseSentimentCounts } from "./sentiment.summary";
 
-const MAX_ITEMS_PER_RUN = 150;
+const MAX_ITEMS_PER_RUN = 50;
 
 /** Labels posts and comments that have no sentiment yet; labelled items are never sent again. */
-export async function classifyPending(brandId: Types.ObjectId): Promise<void> {
+export async function classifyPending(brandId: Types.ObjectId): Promise<boolean> {
   if (!llmClient) {
     logger.warn("OPENROUTER_API_KEY is not set, sentiment skipped");
-    return;
+    return false;
   }
   const [posts, comments] = await Promise.all([
     findUnclassifiedPosts(brandId, MAX_ITEMS_PER_RUN),
@@ -25,15 +25,16 @@ export async function classifyPending(brandId: Types.ObjectId): Promise<void> {
   const labelled =
     (await labelPending({
       ...base,
-      items: posts.map((post) => ({ _id: post._id, text: `${post.title}. ${post.text}` })),
-      save: (updates) => setPostSentiments(updates.map(({ id, label }) => ({ id, sentiment: label }))),
+      items: posts.map((post) => ({ _id: post._id, text: `${post.title}. ${post.text}`, fingerprint: post.relevance?.fingerprint })),
+      save: (updates) => setPostSentiments(updates.map(({ id, label, fingerprint }) => ({ id, sentiment: label, fingerprint }))),
     })) +
     (await labelPending({
       ...base,
-      items: comments,
-      save: (updates) => setCommentSentiments(updates.map(({ id, label }) => ({ id, sentiment: label }))),
+      items: comments.map(({ _id, text, relevance }) => ({ _id, text, fingerprint: relevance.fingerprint })),
+      save: (updates) => setCommentSentiments(updates.map(({ id, label, fingerprint }) => ({ id, sentiment: label, fingerprint }))),
     }));
   logger.info({ brandId, labelled, queued: posts.length + comments.length }, "sentiment classified");
+  return labelled === posts.length + comments.length && posts.length < MAX_ITEMS_PER_RUN && comments.length < MAX_ITEMS_PER_RUN;
 }
 
 export async function getSentimentSummary(brandId: Types.ObjectId) {

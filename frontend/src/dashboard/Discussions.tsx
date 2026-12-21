@@ -9,10 +9,11 @@ const latestTime = (post: Post) => publicationTime(post.postedAt) ?? Number.MIN_
 // Matches the API's ranking in rankByEngagement.
 const engagement = (post: Post) => (post.likes ?? 0) + (post.comments ?? 0);
 
-export function Discussions({ topPosts, recentPosts, recentPreview = false }: {
+export function Discussions({ topPosts, recentPosts, recentPreview = false, onOpen }: {
   topPosts?: Post[];
   recentPosts?: Post[];
   recentPreview?: boolean;
+  onOpen?: () => void;
 }) {
   const [isLatest, setIsLatest] = useState(recentPreview);
   const [platform, setPlatform] = useState("");
@@ -27,9 +28,10 @@ export function Discussions({ topPosts, recentPosts, recentPreview = false }: {
   return (
     <section className="card discussion-feed" id="discussions" tabIndex={-1} aria-labelledby="discussion-heading">
       <div className="card-head">
-        <h3 id="discussion-heading">{recentPreview ? "Recent discussions" : "Discussions"}</h3>
-        {available.length > 0 && (
-          <div className="discussion-controls">
+        <h2 id="discussion-heading">{recentPreview ? "Recent discussions" : "Collected discussions"}</h2>
+        <div className="discussion-controls">
+          {available.length > 0 && (
+          <>
             {!recentPreview && platforms.length > 1 && (
               <select aria-label="Discussion platform" value={selected} onChange={(event) => setPlatform(event.target.value)}>
                 <option value="">All platforms</option>
@@ -40,8 +42,10 @@ export function Discussions({ topPosts, recentPosts, recentPreview = false }: {
               <button type="button" aria-pressed={!isLatest} onClick={() => setIsLatest(false)}>Most engaged</button>
               <button type="button" aria-pressed={isLatest} onClick={() => setIsLatest(true)}>Latest</button>
             </div>
-          </div>
-        )}
+          </>
+          )}
+          {onOpen && <button type="button" className="text-button" onClick={onOpen}>View discussions <Icon name="chevron" /></button>}
+        </div>
       </div>
       {posts.length ? <PostList posts={posts} /> : (
         <div className="discussion-empty">
