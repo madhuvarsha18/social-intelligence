@@ -11,7 +11,12 @@ const REQUEST_TIMEOUT_MS = 30_000;
  * so callers fetch a single page and never paginate.
  */
 export class OpenhandleClient {
-  constructor(private readonly apiKey: string | undefined) {}
+  constructor(private apiKey: string | undefined) {}
+
+  /** Swaps the key at runtime, e.g. after it is changed in Settings. */
+  setApiKey(apiKey: string | undefined): void {
+    this.apiKey = apiKey;
+  }
 
   get isConfigured(): boolean {
     return Boolean(this.apiKey);
@@ -25,7 +30,7 @@ export class OpenhandleClient {
 
   async get(path: string, params: Record<string, string>): Promise<unknown> {
     if (!this.apiKey) {
-      throw new AppError(503, "OPENHANDLE_API_KEY is not set");
+      throw new AppError(503, "Openhandle API key is not set. Add it in Settings.");
     }
     if (this.mode === "test") {
       throw new AppError(503, "Openhandle live credentials are required for hospital collection");

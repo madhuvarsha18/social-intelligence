@@ -271,3 +271,13 @@ export const refreshCompetitors = (brandId: string) =>
 
 export const collectCompetitor = (brandId: string, competitorId: string) =>
   request<Analysis>(`/api/analyses/${brandId}/competitors/${competitorId}/collect`, { method: "POST" });
+
+export type SecretKeyName = "openrouter" | "openhandle" | "monid";
+export interface KeyStatus { configured: boolean; source: "settings" | "environment" | null; hint: string | null }
+export interface Settings { aiEnabled: boolean; keys: Record<SecretKeyName, KeyStatus> }
+export interface SettingsUpdate { aiEnabled?: boolean; keys?: Partial<Record<SecretKeyName, string | null>> }
+
+export const fetchSettings = () => request<Settings>("/api/settings");
+
+export const saveSettings = (update: SettingsUpdate) =>
+  request<Settings>("/api/settings", { ...jsonPost(update), method: "PUT" });

@@ -5,6 +5,7 @@ import { SectionNav, sectionTitle, type SectionId } from "./dashboard/SectionNav
 import { Icon } from "./Icon";
 import { CollectionReview } from "./dashboard/CollectionReview";
 import { SearchForm } from "./SearchForm";
+import { TopBar } from "./TopBar";
 import { useAnalysis } from "./useAnalysis";
 
 const brandLogo = import.meta.env.BASE_URL + "mgm-healthcare.webp";
@@ -85,14 +86,17 @@ function IntelligenceWorkspace({ onSignOut }: { onSignOut?: () => void }) {
 
       <main id="workspace" className="workspace">
         <header className="workspace-heading">
-          <h1 ref={heading} tabIndex={-1}>{sectionTitle(activeSection)}</h1>
-          {activeSection === "overview" ? (
-            <p>Monitor public coverage, feedback and engagement for healthcare organisations.</p>
-          ) : activeSection === "saved-searches" ? (
-            <p>Open a previous analysis without starting a new collection.</p>
-          ) : (
-            <p>{brand?.name ?? "Choose an organisation to view its intelligence."}</p>
-          )}
+          <div className="workspace-title">
+            <h1 ref={heading} tabIndex={-1}>{sectionTitle(activeSection)}</h1>
+            {activeSection === "overview" ? (
+              <p>Monitor public coverage, feedback and engagement for healthcare organisations.</p>
+            ) : activeSection === "saved-searches" ? (
+              <p>Open a previous analysis without starting a new collection.</p>
+            ) : (
+              <p>{brand?.name ?? "Choose an organisation to view its intelligence."}</p>
+            )}
+          </div>
+          <TopBar />
         </header>
 
         <div className="search-panel" hidden={activeSection === "saved-searches"}>

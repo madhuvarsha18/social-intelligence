@@ -45,6 +45,11 @@ export class MonidClient {
     };
   }
 
+  /** Swaps the key at runtime, e.g. after it is changed in Settings. */
+  setApiKey(apiKey: string): void {
+    this.options.apiKey = apiKey;
+  }
+
   /** Runs a free endpoint and returns its output, or null when the provider found nothing. */
   async runFree(key: FreeEndpointKey, body: Record<string, unknown>): Promise<unknown> {
     return this.run(key, { body });
@@ -91,6 +96,7 @@ export class MonidClient {
   }
 
   private async request(path: string, init: RequestInit, deadline: number): Promise<MonidRun> {
+    if (!this.options.apiKey) throw new AppError(503, "Monid API key is not set. Add it in Settings.");
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new AppError(504, "Monid request exceeded its time budget");
     const response = await this.options.fetchImpl(`${this.options.baseUrl}${path}`, {

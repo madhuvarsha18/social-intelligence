@@ -108,7 +108,8 @@ a { color: var(--brand-blue); text-underline-offset: .2em; }
 .menu-button { display: none !important; }
 
 .workspace { width: 100%; max-width: 1600px; min-width: 0; margin-inline: auto; padding: 28px clamp(20px, 2.45vw, 40px) 38px; }
-.workspace-heading { margin-bottom: 18px; }
+.workspace-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.workspace-title { min-width: 0; flex: 1 1 320px; }
 .workspace-heading h1 { width: fit-content; font-size: clamp(1.72rem, 2.3vw, 2.3rem); letter-spacing: -.045em; overflow-wrap: anywhere; scroll-margin-top: 16px; }
 .workspace-heading p { margin-top: 5px; color: var(--muted); overflow-wrap: anywhere; }
 .search-panel { padding: 15px 18px 17px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); margin-bottom: var(--space); }
@@ -530,3 +531,60 @@ thead th:last-child, tbody td:last-child { padding-right: 8px; }
   .donut-segment, .series-line, .fill, .seg, .swatch { forced-color-adjust: none; }
   .workspace-nav button[aria-current="location"], .toggle button[aria-pressed="true"] { border: 1px solid Highlight; }
 }
+
+/* Top bar: AI toggle + settings */
+.top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-inline-start: auto; }
+.top-bar-note { flex-basis: 100%; margin: 0; max-width: 340px; }
+.ai-toggle { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 6px 13px; border: 1px solid var(--control-border); border-radius: 7px; background: var(--panel); }
+.ai-toggle:hover:not(:disabled) { border-color: var(--focus); }
+.ai-toggle:disabled { opacity: .6; }
+.switch-track { position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--control-border); transition: background .15s; flex: none; }
+.switch-thumb { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.ai-toggle[aria-checked="true"] .switch-track { background: var(--positive); }
+.ai-toggle[aria-checked="true"] .switch-thumb { transform: translateX(14px); }
+.settings-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--text); box-shadow: 0 18px 50px #16274933; }
+.settings-dialog::backdrop { background: #1627497a; }
+.settings-dialog form { display: grid; gap: 14px; padding: 20px 22px; }
+.settings-dialog header, .settings-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.settings-dialog footer { justify-content: flex-end; }
+.icon-button { min-height: 34px; padding: 4px 8px; }
+.settings-field { display: grid; gap: 5px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+.settings-field-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.settings-field-head label { font-weight: 650; }
+.settings-field-head a { display: inline-flex; align-items: center; gap: 4px; color: var(--brand-blue); font-size: .88rem; }
+.settings-field-head .icon { width: 13px; height: 13px; }
+.settings-status { display: flex; justify-content: space-between; gap: 10px; font-size: .86rem; color: var(--muted); }
+.settings-status .ok { color: var(--positive); font-weight: 600; }
+.link-button { border: 0; background: none; padding: 0; color: var(--danger); text-decoration: underline; font-size: .86rem; }
+.muted { color: var(--muted); }
+@media (max-width: 720px) { .top-bar { margin-inline-start: 0; justify-content: flex-start; } }
+
+.round-button { width: 42px; padding: 0; }
+.round-button .icon { width: 19px; height: 19px; }
+
+/* Dark theme */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-blue: #9db4f2;
+  --brand-soft: #1f2b4a;
+  --brand-border: #34457a;
+  --brand-hover: #b9caf7;
+  --page: #0f1626;
+  --panel: #172036;
+  --inset: #1c2742;
+  --elevated: #243252;
+  --border: #2a3857;
+  --control-border: #3d4e75;
+  --text: #e4eaf6;
+  --muted: #9aa8c4;
+  --positive: #4fcf9b;
+  --neutral: #8da0c4;
+  --negative: #f0788d;
+  --danger: #f28a9b;
+  --danger-bg: #3a1c27;
+  --warning: #f0c065;
+  --warning-bg: #3a2f15;
+  --focus: #6ea4f0;
+  --shadow: 0 1px 2px #0006;
+}
+:root[data-theme="dark"] .settings-dialog::backdrop { background: #000a; }

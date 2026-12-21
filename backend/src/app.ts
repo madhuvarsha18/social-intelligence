@@ -10,6 +10,8 @@ import { errorHandler } from "./middleware/error-handler";
 import { requestLogger } from "./middleware/request-logger";
 import { analyticsRouter } from "./routes/analytics.routes";
 import { brandRouter } from "./routes/brand.routes";
+import { settingsRouter } from "./routes/settings.routes";
+import { refreshSettings } from "./services/settings.service";
 
 export function createApp() {
   const app = express();
@@ -24,7 +26,7 @@ export function createApp() {
         "Content-Type",
         "X-Dashboard-Password",
       ],
-      methods: ["GET", "POST", "DELETE", "OPTIONS"],
+      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     })
   );
 
@@ -73,6 +75,7 @@ export function createApp() {
   app.use(async (_req, res, next) => {
     try {
       await connectDatabase(env.MONGODB_URI);
+      await refreshSettings();
       next();
     } catch {
       res.status(503).json({
@@ -91,6 +94,7 @@ export function createApp() {
   });
 
   // API routes
+  app.use("/api/settings", settingsRouter);
   app.use("/api/brands", brandRouter);
   app.use("/api/analyses", analyticsRouter);
 

@@ -18,10 +18,11 @@ async function main() {
   const uri = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/social_intelligence";
   const local = /^mongodb:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(uri);
   if (!local && !values["allow-remote"]) throw Error("Use local MongoDB, or explicitly pass --allow-remote after checking the configured destination.");
-  const client = values["use-ai"] ? (await import("./services/llm.instance.js")).llmClient : undefined;
-  if (values["use-ai"] && !client) throw Error("OpenRouter must be configured for --use-ai.");
   try {
     await mongoose.connect(uri, { autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 5000 });
+    await (await import("./services/settings.service.js")).refreshSettings(true);
+    const client = values["use-ai"] ? (await import("./services/llm.instance.js")).llmClient ?? undefined : undefined;
+    if (values["use-ai"] && !client) throw Error("OpenRouter must be configured for --use-ai.");
     const brand = await BrandModel.findById(values.brand).lean();
     if (!brand) throw Error("Saved analysis not found.");
     const report = await reclassifyBrand(brand._id, resolveHospital(brand), {
